@@ -1,0 +1,14 @@
+'use client';
+import {createContext,useContext,useState,type ReactNode,type ComponentProps} from 'react';
+export type Block={id:string;type:string;hidden:boolean};
+export type VisualData={copy:Record<string,string>;visualCopy:Record<string,string>;visualImages:Record<string,string>;layouts:Record<string,Block[]>;galleryPhotos:Record<string,string[]>;removedPhotos:Record<string,string[]>;restoredPages:Record<string,boolean>};
+const empty:VisualData={copy:{},visualCopy:{},visualImages:{},layouts:{},galleryPhotos:{},removedPhotos:{},restoredPages:{}};
+const Context=createContext({data:empty,admin:false,editing:false,setEditing:(_v:boolean)=>{},save:async(_b:Record<string,unknown>)=>{}});
+export const Scope=createContext('global');
+export const useVisual=()=>useContext(Context);
+export function ContentProvider({children,initial=empty,admin=false}:{children:ReactNode;initial?:VisualData;admin?:boolean}){const [data,setData]=useState(initial);const [editing,setEditing]=useState(false);async function save(body:Record<string,unknown>){const r=await fetch('/api/visual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'Save failed');setData(j)}return <Context.Provider value={{data,admin,editing,setEditing,save}}>{children}</Context.Provider>}
+export function Copy({id,children}:{id:string;children:string}){const {data,editing}=useVisual();const scope=useContext(Scope);const key=scope+'/'+id;const value=data.visualCopy[key]??(data.restoredPages[scope.split('/')[0]]?undefined:data.copy[id])??children;const important=!id.startsWith("nav.")&&!id.endsWith(".label")&&(children.trim().length>3||id==="app.page.extra.2")&&children!==children.toUpperCase()&&!/[↗↓×]/.test(children)&&!/^Menu|^Home$|^Discover $/.test(children);return editing&&important?<span data-ve-text={key}>{value}</span>:<>{value}</>}
+function originalSource(src:string){const m=src.match(/^\/api\/art\/(\d+)$/);return m?`/art/art-${m[1].padStart(2,'0')}.webp`:src}
+function useImage(field:string,src:string){const {data,editing}=useVisual();const scope=useContext(Scope);const key=scope+'/'+field+'/'+src;return {key,editing,value:data.visualImages[key]??(data.restoredPages[scope.split('/')[0]]?originalSource(src):src)}}
+export function EditableImage({field,src,...props}:ComponentProps<'img'>&{field:string}){const {key,editing,value}=useImage(field,String(src));return <img {...props} src={value} data-ve-image={editing?key:undefined} data-ve-source={editing?value:undefined}/>}
+export function EditableBackground({field,src,className}:{field:string;src:string;className:string}){const {key,editing,value}=useImage(field,src);return <div className={className} style={{backgroundImage:`url(${value})`}} data-ve-image={editing?key:undefined} data-ve-source={editing?value:undefined}/>}
