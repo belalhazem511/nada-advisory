@@ -1,0 +1,5 @@
+import type {Metadata} from 'next';
+import {PageBlocks} from '../../components/visual-editor';
+import {sectionCatalog} from '../../lib/section-catalog';
+export const metadata:Metadata={title:'Contact | Nada Advisory',description:'Get in touch with Nada Advisory about contemporary art.'};
+export default function Page(){return <main className="ed ed-contact"><PageBlocks page="contact" defaults={["contact-1"]} catalog={sectionCatalog()}/></main>}
