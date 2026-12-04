@@ -1,0 +1,56 @@
+# Nada Advisory
+
+An editorial website for an art advisory practice, combining a curated digital gallery with an owner workspace for managing content, enquiries, tour requests, and reviews.
+
+## Features
+
+- Responsive public pages for the practice, services, art perspectives, private gallery tours, and contact.
+- An authenticated visual editor for supported text, images, and page sections.
+- Enquiry and tour request inboxes, with optional email notifications through Resend.
+- Review moderation: reviews appear publicly only after publication.
+- Local JSON and filesystem storage for content, submissions, and uploaded images.
+
+## Technology
+
+The application uses Next.js App Router, React, TypeScript, Tailwind CSS, and Framer Motion. The application source and its package manifest are in [`web/`](web/).
+
+## Getting started
+
+Use Node.js 22 or a compatible supported version and npm:
+
+```powershell
+cd web
+npm ci
+Copy-Item .env.example .env.local
+```
+
+Set `ADMIN_PASSWORD` to a unique password of at least 12 characters and `ADMIN_SESSION_SECRET` to a random secret of at least 32 characters in `web/.env.local`. Generate a secret with:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) for the site and [http://localhost:3000/admin](http://localhost:3000/admin) for the owner workspace. Never commit real credentials or local data.
+
+Set `RESEND_API_KEY`, `NOTIFY_FROM`, and `NOTIFY_TO` to enable email notifications. Without them, submissions are saved locally and notifications remain unconfigured. `NADA_DATA_DIR` optionally changes the local data directory.
+
+## Checks
+
+Run these commands from `web/`:
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+```
+
+The tests exercise API route handlers; they are not browser end-to-end tests. See [FINAL_QA.md](FINAL_QA.md) for the existing handover and outstanding checks.
+
+## Deployment and data
+
+The current implementation stores data on a local filesystem and requires a single Node process, durable writable storage, and backups. It is not suitable as-is for ephemeral or multi-instance hosting. Production deployment also requires HTTPS, security and privacy review, verified email configuration, and browser testing. Earlier documents in `docs/` and `SETUP.md` contain historical plans and version notes; refer to the current implementation and final QA handover for the latest status.
+
+## License
+
+The source code is available under the [MIT License](LICENSE). Artwork, photographs, logos, and other brand assets are excluded; their rights remain with their respective owners and must be cleared separately before reuse.
