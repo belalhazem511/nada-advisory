@@ -2,6 +2,20 @@
 
 An editorial website for an art advisory practice, combining a curated digital gallery with an owner workspace for managing content, enquiries, tour requests, and reviews.
 
+<p align="center">
+  <img src="web/public/art/art-01.webp" alt="A curated collection of artworks and gallery interiors" width="100%">
+</p>
+
+## A glimpse inside the gallery
+
+Discover a selection of the artwork and exhibition spaces featured throughout the website.
+
+<p align="center">
+  <img src="web/public/art/art-04.webp" alt="Portrait artwork displayed in a gallery" width="32%">
+  <img src="web/public/art/art-07.webp" alt="A gallery wall displaying framed artworks" width="32%">
+  <img src="web/public/art/art-10.webp" alt="Colorful artwork featuring stylized fish" width="32%">
+</p>
+
 ## Features
 
 - Responsive public pages for the practice, services, art perspectives, private gallery tours, and contact.
