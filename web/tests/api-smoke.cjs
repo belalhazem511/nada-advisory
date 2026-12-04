@@ -1,0 +1,30 @@
+// Isolated route-handler tests, with the Next request cookie context mocked.
+const assert=require('node:assert/strict'); const fs=require('node:fs'); const os=require('node:os'); const path=require('node:path'); const Module=require('node:module'); const ts=require('typescript');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'nada-test-'));process.env.NADA_DATA_DIR=root;process.env.ADMIN_PASSWORD='Test-only-password-123';process.env.ADMIN_SESSION_SECRET='test-only-secret-not-for-production-123456';delete process.env.RESEND_API_KEY;let cookie='';
+const load=Module._load;Module._load=function(id,...args){if(id==='next/headers')return {cookies:async()=>({get:()=>cookie?{value:cookie}:undefined})};return load.call(this,id,...args)};
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f);
+const admin=require('../app/api/admin/route.ts'), visual=require('../app/api/visual/route.ts'), submissions=require('../app/api/submissions/route.ts'), media=require('../app/api/visual-media/[name]/route.ts'), art=require('../app/api/art/[id]/route.ts');
+const req=(body,origin='http://localhost:3000')=>new Request('http://localhost:3000/api/test',{method:'POST',headers:{origin,host:'localhost:3000','content-type':'application/json'},body:JSON.stringify(body)});
+let count=0;const check=(label,fn)=>Promise.resolve().then(fn).then(()=>{count++;console.log('PASS '+label)});
+(async()=>{try{
+await check('Anonymous admin blocked',async()=>assert.equal((await admin.GET()).status,401));
+await check('Anonymous visual edit blocked',async()=>assert.equal((await visual.POST(req({action:'text',key:'home/test',value:'x'}))).status,403));
+await check('Cross-origin login blocked',async()=>assert.equal((await admin.POST(req({action:'login',password:process.env.ADMIN_PASSWORD},'https://example.com'))).status,403));
+await check('Wrong password blocked',async()=>assert.equal((await admin.POST(req({action:'login',password:'wrong'}))).status,401));
+await check('Login and session',async()=>{let r=await admin.POST(req({action:'login',password:process.env.ADMIN_PASSWORD}));assert.equal(r.status,200);cookie=r.cookies.get('nada_admin').value;assert.equal((await admin.GET()).status,200)});
+const base={name:'QA Client',email:'qa@example.com',message:'QA message',consent:true};
+await check('Invalid form rejected',async()=>assert.equal((await submissions.POST(req({kind:'contact'}))).status,400));
+await check('Contact and tour stored',async()=>{assert.equal((await submissions.POST(req({...base,kind:'contact'}))).status,200);assert.equal((await submissions.POST(req({...base,kind:'tour',date:'2099-01-01',time:'12:00'}))).status,200)});
+let id;await check('Pending review not public',async()=>{assert.equal((await submissions.POST(req({...base,kind:'review'}))).status,200);assert.deepEqual(await (await submissions.GET()).json(),[]);id=(await (await admin.GET()).json()).entries.find(e=>e.kind==='review').id});
+await check('Review approval and name privacy',async()=>{assert.equal((await admin.POST(req({action:'status',id,status:'Published',showName:false}))).status,200);const rows=await (await submissions.GET()).json();assert.equal(rows.length,1);assert.equal(rows[0].name,'');assert.ok(!('email' in rows[0]))});
+await check('Rejected review hidden',async()=>{assert.equal((await admin.POST(req({action:'status',id,status:'Rejected'}))).status,200);assert.deepEqual(await (await submissions.GET()).json(),[])});
+await check('Visual text persistence',async()=>{let r=await visual.POST(req({action:'text',key:'home/test/title',value:'Updated'}));assert.equal(r.status,200);assert.equal((await r.json()).visualCopy['home/test/title'],'Updated')});
+const key='home/test/gallery-photos';const image='data:image/webp;base64,'+fs.readFileSync(path.join(__dirname,'../public/art/art-01.webp')).toString('base64');let src;
+await check('Gallery upload and public retrieval',async()=>{let r=await visual.POST(req({action:'add-gallery-photo',key,data:image}));assert.equal(r.status,200);src=(await r.json()).galleryPhotos[key][0];let m=await media.GET(req({}),{params:Promise.resolve({name:src.split('/').pop()})});assert.equal(m.status,200);assert.ok((await m.arrayBuffer()).byteLength>0)});
+await check('Gallery added photo deletion',async()=>{let r=await visual.POST(req({action:'remove-gallery-photo',key,src}));assert.equal(r.status,200);assert.deepEqual((await r.json()).galleryPhotos[key],[]);assert.equal((await media.GET(req({}),{params:Promise.resolve({name:src.split('/').pop()})})).status,404)});
+await check('Original photo removal and reset',async()=>{let r=await visual.POST(req({action:'remove-gallery-photo',key,src:'/api/art/1'}));assert.equal(r.status,200);assert.deepEqual((await r.json()).removedPhotos[key],['/api/art/1']);r=await visual.POST(req({action:'restore-page',page:'home'}));assert.equal(r.status,200);let s=await r.json();assert.equal(s.visualCopy['home/test/title'],undefined);assert.equal(s.removedPhotos[key],undefined);assert.equal((await (await admin.GET()).json()).entries.length,3)});
+await check('Invalid artwork id rejected',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'20'})})).status,404));
+await check('Original artwork redirect',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'1'})})).status,307));
+await check('Tampered session blocked',async()=>{cookie+='x';assert.equal((await admin.GET()).status,401)});
+console.log(`${count} tests passed`);
+}catch(e){console.error(e);process.exitCode=1}finally{fs.rmSync(root,{recursive:true,force:true})}})();
