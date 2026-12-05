@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Cormorant_Garamond, Inter } from "next/font/google";
 import {read,authorized} from '../lib/store';
 import {ContentProvider} from "../components/content";
 import {VisualToolbar} from '../components/visual-editor';
 import MotionDirector from "../components/motion";
 import { Header, Footer } from "../components/site";
+
+const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
+const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-sans" });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nadaadvisory.com";
 
@@ -43,15 +47,10 @@ export default async function RootLayout({
 }>) {
   const s=await read(); const admin=await authorized();
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&display=swap" />
-      </head>
+    <html lang="en" className={`${serif.variable} ${sans.variable}`} data-scroll-behavior="smooth">
       <body suppressHydrationWarning>
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{}}}><Header/><MotionDirector/><div id="main-content">{children}</div><Footer/><VisualToolbar/></ContentProvider>
+        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}}}><Header/><MotionDirector/><div id="main-content" tabIndex={-1}>{children}</div><Footer/><VisualToolbar/></ContentProvider>
       </body>
     </html>
   );
