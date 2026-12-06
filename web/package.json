@@ -19,6 +19,7 @@
     "lucide-react": "^1.87.0",
     "mssql": "^12.8.4",
     "next": "16.5.0",
+    "nodemailer": "^10.6.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -26,6 +27,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "postcss": "^8.5.34",

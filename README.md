@@ -20,7 +20,7 @@ Discover a selection of the artwork and exhibition spaces featured throughout th
 
 - Responsive public pages for the practice, services, art perspectives, private gallery tours, and contact.
 - An authenticated visual editor for supported text, images, and page sections.
-- Enquiry and tour request inboxes, with optional email notifications through Resend.
+- Enquiry and tour request inboxes, with optional email notifications over SMTP.
 - Review moderation: reviews appear publicly only after publication.
 - Local JSON and filesystem storage for content, submissions, and uploaded images.
 
@@ -47,7 +47,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) for the site and [http://localhost:3000/admin](http://localhost:3000/admin) for the owner workspace. Never commit real credentials or local data.
 
-Set `RESEND_API_KEY`, `NOTIFY_FROM`, and `NOTIFY_TO` to enable email notifications. Without them, submissions are saved locally and notifications remain unconfigured. `NADA_DATA_DIR` optionally changes the local data directory.
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (or `APP_PASSWORD` for a Gmail app password), `NOTIFY_FROM`, and `NOTIFY_TO` to enable email notifications. Without them, submissions are saved locally and notifications remain unconfigured. `NADA_DATA_DIR` optionally changes the local data directory.
 
 ## Checks
 

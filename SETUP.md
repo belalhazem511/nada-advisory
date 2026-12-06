@@ -23,7 +23,7 @@ In `.env.local`, set ADMIN_PASSWORD to your own unique password (12+ characters)
 5. Sign out. Verify /api/admin returns HTTP 401. Run `npm run build` after stopping the dev server.
 
 ## Email
-Set RESEND_API_KEY, NOTIFY_FROM (verified sender) and NOTIFY_TO (Nada's confirmed recipient). Without them, submissions are still saved and admin shows Not configured. Retry email from an inbox after configuring. Delivery is not a booking confirmation. Actual email delivery has not been tested.
+Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD (or APP_PASSWORD, used for a Gmail app password), NOTIFY_FROM (an address the mailbox may send as; for Gmail it must equal SMTP_USER) and NOTIFY_TO (Nada's confirmed recipient). Without them, submissions are still saved and admin shows Not configured. Retry email from an inbox after configuring. Delivery is not a booking confirmation. Actual email delivery has not been tested.
 
 ## Storage and launch constraints
 Uses a server-side JSON file and local image storage, default `.nada-data` inside web. Use a single Node process with durable writable storage and regular backups. This is not suitable for ephemeral/serverless or multi-instance hosting. Migrate to PostgreSQL/Supabase, managed auth and object storage before scalable production deployment. Public forms have basic in-process rate limiting and a honeypot; production anti-abuse and security review are still required. The admin login uses a configured password and signed HTTP-only cookie. Production uses secure cookies and requires HTTPS. No default password or credentials are included.

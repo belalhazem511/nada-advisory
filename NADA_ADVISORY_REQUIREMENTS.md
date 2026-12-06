@@ -156,7 +156,7 @@ Admin UX: dashboard overview of new enquiries, tour requests and pending reviews
 ## 8. Technical architecture (proposed defaults)
 - Next.js App Router + TypeScript, Tailwind CSS or well-structured CSS, Motion for React where justified; use existing stack if suitable rather than rewrite blindly.
 - PostgreSQL with managed authentication/storage (e.g. Supabase) or equivalent existing backend. Keep provider configurable. Use server-side authorization, secure sessions, least privilege and database policies; never expose privileged keys to clients.
-- Email provider with verified sender domain (e.g. Resend), server-side integration; configurable recipient. Use user email as Reply-To, not spoofed From.
+- Email delivery through an SMTP account on the site's domain, configured server-side; configurable recipient. Use user email as Reply-To, not spoofed From.
 - Data entities: AdminUser (or auth provider identity), Page, ContentSection, Service, MediaAsset, ArtisticInterest, optional EditorialEntry, Enquiry, TourRequest, Testimonial, SiteSettings, NotificationDelivery. Include IDs, timestamps, order/status fields as appropriate; store publication state separately from private submissions.
 - Public reads expose published content only. Admin writes require authorization. Validate inputs, escape/sanitize user text, protect against CSRF where applicable, rate-limit public forms, use secure cookies and HTTPS.
 - Environment variables documented in .env.example; no secrets in repository. Provide migrations, setup instructions and seed data from actual client copy; development placeholders clearly marked and removed before production.

@@ -11,6 +11,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // nodemailer is a CommonJS package with optional requires; leave it to Node.
+  serverExternalPackages: ["nodemailer"],
   images: { formats: ["image/avif", "image/webp"] },
   async headers() {
     return [
