@@ -1,0 +1,185 @@
+#!/usr/bin/env node
+// Reconcile the SQL Server MediaFile registry with the files on disk.
+//
+// Report-only by default. Nothing is deleted unless you ask for it:
+//
+//   npm run db:gc                             report only
+//   npm run db:gc -- --apply                  delete files that no row references
+//   npm run db:gc -- --delete-missing-rows    remove rows (and their image assignments) whose file is gone
+//   npm run db:gc -- --strict                 exit 2 when anything is wrong
+//
+// Hash drift is always reported, never auto-repaired: a changed file usually
+// means it was replaced or restored from a backup, and guessing would destroy
+// the evidence.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import sql from 'mssql';
+import { MEDIA_NAME, mediaDir, mediaRoot } from '../lib/media.mjs';
+import { connect, describeError, hasFlag, resolveSchema } from './lib/db.mjs';
+
+const HELP = `Usage: node scripts/media-gc.mjs [options]
+
+Options:
+  --apply                 Delete files on disk that no MediaFile row references.
+  --delete-missing-rows   Delete MediaFile rows whose file is missing, together with
+                          their GalleryPhoto / VisualImage / ArtworkMedia assignments.
+  --strict                Exit with code 2 when any issue is found.
+  --schema=<name>         Target schema (default: DB_SCHEMA or dbo).
+  --connection=<string>   Override DATABASE_CONNECTION_STRING.
+  --help                  Show this message.`;
+
+const argv = process.argv.slice(2);
+if (hasFlag(argv, 'help')) {
+  console.log(HELP);
+  process.exit(0);
+}
+
+const applyFiles = hasFlag(argv, 'apply');
+const deleteRows = hasFlag(argv, 'delete-missing-rows');
+const strict = hasFlag(argv, 'strict');
+const schema = resolveSchema(argv);
+const T = (table) => `${schema}.${table}`;
+
+const LIMIT = 50;
+
+const hex = (value) =>
+  Buffer.isBuffer(value) ? value.toString('hex') : Buffer.from(value ?? []).toString('hex');
+
+function section(title, items, describe) {
+  if (!items.length) return;
+  console.log(`\n${title} (${items.length}):`);
+  for (const item of items.slice(0, LIMIT)) console.log(`  - ${describe(item)}`);
+  if (items.length > LIMIT) console.log(`  ... and ${items.length - LIMIT} more`);
+}
+
+try {
+  const pool = await connect(argv);
+
+  try {
+    const rows = (
+      await pool.request().query(`
+        SELECT Id, FileName, Url, ContentType, ByteLength, Sha256, Root
+        FROM ${T('MediaFile')}
+        ORDER BY Root, FileName`)
+    ).recordset;
+
+    console.log(`Media root: ${mediaRoot()}`);
+    console.log(`Registry:   ${rows.length} row(s) in ${T('MediaFile')}`);
+
+    // --- what is actually on disk -----------------------------------------
+    // One flat folder: <MEDIA_ROOT>/media, shared by artwork and uploads.
+    const dir = mediaDir(process.env);
+    const onDisk = new Map(); // fileName -> absolute path
+    const unexpected = [];
+    let entries = [];
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error; // folder may not exist yet
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        unexpected.push(`${entry.name}/ (directory)`);
+        continue;
+      }
+      if (!entry.isFile()) {
+        unexpected.push(`${entry.name} (not a regular file)`);
+        continue;
+      }
+      if (!MEDIA_NAME.test(entry.name)) {
+        unexpected.push(`${entry.name} (not a GUID file name)`);
+        continue;
+      }
+      onDisk.set(entry.name, path.join(dir, entry.name));
+    }
+
+    // --- reconcile ---------------------------------------------------------
+    const missing = []; // row without file
+    const drift = []; // file exists, size/hash differs
+    for (const row of rows) {
+      const key = String(row.FileName);
+      const file = onDisk.get(key);
+      if (!file) {
+        missing.push(row);
+        continue;
+      }
+      onDisk.delete(key); // claimed by a row
+
+      const bytes = await fs.readFile(file);
+      const sha256 = createHash('sha256').update(bytes).digest();
+      const stored = Buffer.isBuffer(row.Sha256) ? row.Sha256 : Buffer.from(row.Sha256 ?? []);
+      if (bytes.length !== Number(row.ByteLength) || !stored.equals(sha256)) {
+        drift.push({ row, size: bytes.length, sha256 });
+      }
+    }
+    const orphans = [...onDisk.entries()].map(([key, file]) => ({ key, file }));
+
+    // --- report ------------------------------------------------------------
+    section('Rows whose file is missing', missing, (row) => `${row.FileName}  [${row.Root}]  (${row.Url})`);
+    section('Files with no registry row', orphans, (item) => item.key);
+    section(
+      'Size or hash drift',
+      drift,
+      (item) =>
+        `${item.row.FileName}  [${item.row.Root}]  row=${Number(item.row.ByteLength)}B/${hex(item.row.Sha256).slice(0, 12)}  disk=${item.size}B/${item.sha256.toString('hex').slice(0, 12)}`,
+    );
+    section('Unexpected entries (ignored)', unexpected, (item) => item);
+
+    if (!missing.length && !orphans.length && !drift.length) {
+      console.log('\nNo issues: every row has a file, every file has a row, hashes match.');
+    }
+
+    // --- actions -----------------------------------------------------------
+    if (applyFiles && orphans.length) {
+      let removed = 0;
+      for (const item of orphans) {
+        try {
+          await fs.unlink(item.file);
+          removed += 1;
+        } catch (error) {
+          console.error(`  ! could not delete ${item.key}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      console.log(`\nDeleted ${removed} unreferenced file(s).`);
+    } else if (!applyFiles && orphans.length) {
+      console.log('\nFiles are untouched. Re-run with --apply to delete the unreferenced files above.');
+    }
+
+    if (deleteRows && missing.length) {
+      const tx = new sql.Transaction(pool);
+      await tx.begin();
+      try {
+        for (const row of missing) {
+          const request = () => new sql.Request(tx).input('Id', sql.UniqueIdentifier, row.Id);
+          await request().query(`DELETE FROM ${T('GalleryPhoto')} WHERE MediaId = @Id;`);
+          await request().query(`DELETE FROM ${T('VisualImage')}  WHERE MediaId = @Id;`);
+          await request().query(`DELETE FROM ${T('ArtworkMedia')} WHERE MediaId = @Id;`);
+          await request().query(`DELETE FROM ${T('MediaFile')}    WHERE Id = @Id;`);
+        }
+        await tx.commit();
+      } catch (error) {
+        await tx.rollback().catch(() => {});
+        throw error;
+      }
+      console.log(`\nRemoved ${missing.length} registry row(s) and their image assignments.`);
+    } else if (!deleteRows && missing.length) {
+      console.log('\nRows are untouched. Re-run with --delete-missing-rows to remove them and their assignments.');
+    }
+
+    // Reflect what is left after any --apply / --delete-missing-rows actions.
+    const remainingOrphans = applyFiles ? 0 : orphans.length;
+    const remainingMissing = deleteRows ? 0 : missing.length;
+    const issues = remainingMissing + remainingOrphans + drift.length;
+    console.log(
+      `\nSummary: ${rows.length} row(s) checked; ${remainingOrphans} orphan file(s), ` +
+        `${remainingMissing} missing file(s), ${drift.length} drifted file(s) -> ${issues} remaining issue(s).`,
+    );
+    if (strict && issues) process.exitCode = 2;
+  } finally {
+    await pool.close();
+  }
+} catch (error) {
+  console.error(`\nMedia GC failed.\n${describeError(error)}`);
+  process.exitCode = 1;
+}
