@@ -8,7 +8,7 @@ Complete luxury art advisory website built as a digital exhibition catalogue. Co
 - **Styling**: Tailwind CSS with custom design tokens
 - **Motion**: Framer Motion for sophisticated animations
 - **Database**: PostgreSQL via Supabase (managed authentication + storage)
-- **Email**: Resend with verified sender domain
+- **Email**: SMTP mailbox on the site's domain, sent with nodemailer
 - **Deployment**: Vercel (recommended) or any Node.js hosting
 - **Content Management**: Custom admin dashboard with secure authentication
 
@@ -186,7 +186,7 @@ CREATE TABLE site_settings (
 - **Form submissions**: Rate-limited with honeypot protection
 
 ## Email Integration
-- **Provider**: Resend with verified `nadaadvisory.com` domain
+- **Provider**: SMTP credentials from the environment (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`), delivering to `NOTIFY_TO` with the visitor as Reply-To
 - **Templates**: Enquiry receipt, tour request receipt, admin notifications
 - **Failure handling**: Log failures, allow retry, never fake success
 
