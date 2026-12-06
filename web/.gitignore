@@ -42,3 +42,5 @@ next-env.d.ts
 
 .nada-data/
 .env.local
+.media/
+!.env.example
