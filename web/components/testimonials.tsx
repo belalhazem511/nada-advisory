@@ -39,10 +39,12 @@ export default function Testimonials(){
    </div>
    {leaving&&<div key={`leaving-${deck.revision}`} className="review-deck-exit" aria-hidden="true"><ReviewCard review={leaving} position={previous!} leaving/></div>}
   </div>
-  {rows.length>1&&<div className="review-carousel-nav review-deck-nav">
-   <button type="button" aria-label="Previous reviews" disabled={current===0} onClick={()=>change(-1)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>
+  {rows.length>1&&<>
+   <div className="review-deck-side-controls" aria-label="Review navigation">
+    <button type="button" aria-label="Previous review" disabled={current===0} onClick={()=>change(-1)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>
+    <button type="button" aria-label="Next review" disabled={current===rows.length-1} onClick={()=>change(1)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
+   </div>
    <div className="review-deck-pagination"><span>{String(current+1).padStart(2,'0')} / {String(rows.length).padStart(2,'0')}</span><progress aria-label="Review progress" value={current+1} max={rows.length}/></div>
-   <button type="button" aria-label="Next reviews" disabled={current===rows.length-1} onClick={()=>change(1)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
-  </div>}
+  </>}
  </div>
 }
