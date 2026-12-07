@@ -5,7 +5,7 @@ The original archive contained a temporary client-side homepage that injected CS
 ## Implemented
 - Six public routes: /, /about, /services, /art-perspectives, /private-gallery-tours, /contact.
 - Responsive editorial layout, shared header/footer, artwork carousel with real image switching, hover/entry/scroll motion and reduced-motion fallback.
-- 19 supplied photographs converted to the optimized WebP files served from `web/public/art/`.
+- 19 supplied photographs converted to optimized WebP; originals retained in assets/.
 - Three form previews (enquiry, tour, review), with no fake success and no data transmission.
 - Tailwind v4 PostCSS configuration, remote font stylesheet moved outside CSS import chain, legacy demo files removed.
 
