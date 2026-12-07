@@ -3,6 +3,18 @@
 An editorial website for an art advisory practice, combining a curated digital gallery with an owner workspace for managing content, enquiries, tour requests, and reviews.
 
 <p align="center">
+  <a href="https://github.com/belalhazem511/nada-advisory/actions/workflows/ci.yml"><img src="https://github.com/belalhazem511/nada-advisory/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/belalhazem511/nada-advisory/releases/latest"><img src="https://img.shields.io/github/v/release/belalhazem511/nada-advisory" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT">
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript 5">
+  <a href="https://nada-advisory2.vercel.app/"><img src="https://img.shields.io/badge/live-demo-000?logo=vercel&logoColor=white" alt="Live demo"></a>
+</p>
+
+**Live site:** https://nada-advisory2.vercel.app/
+
+<p align="center">
   <img src="web/public/art/art-01.webp" alt="A curated collection of artworks and gallery interiors" width="100%">
 </p>
 
