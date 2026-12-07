@@ -1,12 +1,3 @@
-import {Copy} from '@/shared/components/copy';
-import {EditableImage} from '@/shared/components/editable-image';
-import Link from 'next/link';
-import {art} from '@/shared/utils/artwork';
-import {services} from '@/shared/constants/services';
-import {EditorialHero,EditorialEnd} from '@/shared/components/editorial';
-import PerspectiveGallery from '../components/perspective-gallery';
-import Testimonials,{ReviewWindow} from '../components/testimonials';
-import RequestForm from '../components/request-form';
 import {homeEntrance} from '@/features/home/sections/entrance';
 import {homeCuratedGallery} from '@/features/home/sections/curated-gallery';
 import {homeAboutGlass} from '@/features/home/sections/about-glass';
@@ -15,7 +6,25 @@ import {homeServiceRooms} from '@/features/home/sections/service-rooms';
 import {homeArtworkWalk} from '@/features/home/sections/artwork-walk';
 import {homeTourInvitation} from '@/features/home/sections/tour-invitation';
 import {homeReviewsContact} from '@/features/home/sections/reviews-contact';
-const interests=['Contemporary Canadian art','Emerging artists','Inuit art','Contemporary photography','Sculpture and three-dimensional works'];
+import {aboutHero} from '@/features/about/sections/hero';
+import {aboutPhilosophy} from '@/features/about/sections/philosophy';
+import {aboutStory} from '@/features/about/sections/story';
+import {aboutImmersiveArt} from '@/features/about/sections/immersive-art';
+import {aboutClosing} from '@/features/about/sections/closing';
+import {servicesHero} from '@/features/services/sections/hero';
+import {servicesNavigation} from '@/features/services/sections/navigation';
+import {servicesDetails} from '@/features/services/sections/details';
+import {servicesClosing} from '@/features/services/sections/closing';
+import {artPerspectivesHero} from '@/features/art-perspectives/sections/hero';
+import {artPerspectivesAreasOfInterest} from '@/features/art-perspectives/sections/areas-of-interest';
+import {artPerspectivesCollection} from '@/features/art-perspectives/sections/collection';
+import {artPerspectivesClosing} from '@/features/art-perspectives/sections/closing';
+import {toursHero} from '@/features/private-gallery-tours/sections/hero';
+import {toursStory} from '@/features/private-gallery-tours/sections/story';
+import {toursBookingForm} from '@/features/private-gallery-tours/sections/booking-form';
+import {toursTestimonials} from '@/features/private-gallery-tours/sections/testimonials';
+import {toursClosing} from '@/features/private-gallery-tours/sections/closing';
+import {contactForm} from '@/features/contact/sections/contact-form';
 export function sectionCatalog(){return [{type:"home-1",label:"Entrance",node:homeEntrance()},
 {type:"home-2",label:"Curated gallery",node:homeCuratedGallery()},
 {type:"home-3",label:"About glass",node:homeAboutGlass()},
@@ -24,22 +33,22 @@ export function sectionCatalog(){return [{type:"home-1",label:"Entrance",node:ho
 {type:"home-6",label:"Artwork walk",node:homeArtworkWalk()},
 {type:"home-7",label:"Tour invitation",node:homeTourInvitation()},
 {type:"home-8",label:"Reviews and contact",node:homeReviewsContact()},
-{type:"about-1",label:"About hero",node:(<EditorialHero number="01" label="THE PRACTICE" title="A considered" accent="approach to art." image={3} description="Independent art advisory and curation, based in Montreal."/>)},
-{type:"about-2",label:"Philosophy",node:(<section id="page-content" className="ed-statement wrap" data-reveal><span className="eyebrow"><Copy id="app/about/page:1">{"OUR PHILOSOPHY"}</Copy></span><h2><Copy id="app/about/page:2">{"Acquiring and incorporating art should be a"}</Copy><em><Copy id="app/about/page:3">{"thoughtful process."}</Copy></em></h2></section>)},
-{type:"about-3",label:"About story",node:(<section className="ed-about-story wrap"><figure className="ed-photo" data-reveal><EditableImage field="app.about.page.image.1" src={art(7)} alt="Works displayed in a contemporary gallery" sizes="(max-width: 900px) 100vw, 45vw" loading="lazy"/><figcaption><Copy id="app/about/page:4">{"01 / ART IN CONTEXT"}</Copy></figcaption></figure><div className="ed-copy" data-reveal><span className="eyebrow"><Copy id="app/about/page:5">{"NADA AHMED / MONTRÉAL"}</Copy></span><h2><Copy id="app/about/page:6">{"Connecting art,"}</Copy><em><Copy id="app/about/page:7">{"people and spaces."}</Copy></em></h2><p><Copy id="app/about/page:8">{"Nada Advisory is an independent art advisory and curation practice based in Montreal, working with private collectors, businesses and interior professionals."}</Copy></p><p><Copy id="app/about/page:9">{"Through knowledge of the contemporary art landscape and an understanding of how artwork interacts with its surroundings, Nada helps clients discover, source and acquire art for private collections and professional environments."}</Copy></p><p><Copy id="app/about/page:10">{"Her practice brings together art knowledge, curatorial perspective and practical procurement services, offering clients guidance throughout the process of incorporating art into their spaces."}</Copy></p></div></section>)},
-{type:"about-4",label:"Immersive art",node:(<section className="ed-immersive"><EditableImage field="app.about.page.image.2" src={art(9)} alt="Curated artwork on a gallery wall" sizes="100vw" loading="lazy"/><div className="ed-glass" data-reveal><span><Copy id="app/about/page:11">{"THE ART OF LOOKING"}</Copy></span><h2><Copy id="app/about/page:12">{"Art belongs in"}</Copy><em><Copy id="app/about/page:13">{"the spaces we inhabit."}</Copy></em></h2></div></section>)},
-{type:"about-5",label:"About closing",node:(<EditorialEnd title="Discover how we can work together." href="/services" label="Explore our services"/>)},
-{type:"services-1",label:"Services hero",node:(<EditorialHero number="02" label="THE ADVISORY" title="Art for the spaces" accent="we inhabit." image={9} description="Nada Advisory offers art advisory and procurement services for clients looking to incorporate artwork into their professional environments and private collections."/>)},
-{type:"services-2",label:"Service navigation",node:(<nav id="page-content" className="ed-service-index wrap" aria-label="Services">{services.map((s,i)=><a key={s.title} href={`#service-${i+1}`}><span>0{i+1}</span><Copy id={`service.${i}.title`}>{s.title}</Copy><b>↓</b></a>)}</nav>)},
-{type:"services-3",label:"Service details",node:(<div className="ed-service-list">{services.map((s,i)=><article id={`service-${i+1}`} className="ed-service" key={s.title}><div className="ed-service-image" data-reveal><EditableImage field="app.services.page.image.1" src={art(s.image)} alt="Artwork selected for an advisory context" sizes="(max-width: 900px) 100vw, 45vw" loading="lazy"/><span>0{i+1}</span></div><div className="ed-copy" data-reveal><span className="eyebrow">0{i+1}<Copy id="app.services.page.extra.2">{"/ ADVISORY"}</Copy></span><h2><Copy id={`service.${i}.title`}>{s.title}</Copy></h2><p><Copy id={`service.${i}.body`}>{s.body}</Copy></p><p><Copy id={`service.${i}.detail`}>{s.detail}</Copy></p><Link className="ed-link" href="/contact"><Copy id="app/services/page:1">{"Discuss your project"}</Copy><span>↗</span></Link></div></article>)}</div>)},
-{type:"services-4",label:"Services closing",node:(<EditorialEnd title="Every space has a different story." href="/contact" label="Start a conversation"/>)},
-{type:"art-perspectives-1",label:"Art hero",node:(<EditorialHero number="03" label="ART & PERSPECTIVES" title="Art in all" accent="its forms." image={12} description="Nada Advisory maintains an interest in a broad range of contemporary artistic practices, with particular attention to Canadian artists and the evolving Canadian art landscape."/>)},
-{type:"art-perspectives-2",label:"Areas of interest",node:(<section id="page-content" className="wrap ed-interests" data-reveal><span className="eyebrow"><Copy id="app/art-perspectives/page:1">{"AREAS OF INTEREST"}</Copy></span><h2><Copy id="app/art-perspectives/page:2">{"Different ways"}</Copy><em><Copy id="app.art-perspectives.page.extra.1">{"of seeing."}</Copy></em></h2><div>{interests.map((s,i)=><p key={s}><span>0{i+1}</span><Copy id={`interest.${i}`}>{s}</Copy></p>)}</div></section>)},
-{type:"art-perspectives-3",label:"Art collection",node:(<section className="wrap ed-collection"><div className="ed-collection-title"><span className="eyebrow"><Copy id="app/art-perspectives/page:3">{"SELECTED VISUALS"}</Copy></span><p><Copy id="app/art-perspectives/page:4">{"Take a closer look ↘"}</Copy></p></div><PerspectiveGallery/></section>)},
-{type:"art-perspectives-4",label:"Art closing",node:(<EditorialEnd title="Experience art beyond the frame." href="/private-gallery-tours" label="Discover private tours"/>)},
-{type:"private-gallery-tours-1",label:"Tour hero",node:(<section className="ed-tour-hero"><EditableImage field="app.private-gallery-tours.page.image.1" src={art(7)} alt="Contemporary art gallery interior" sizes="100vw" fetchPriority="high"/><div className="ed-tour-title"><span className="eyebrow"><Copy id="app/private-gallery-tours/page:1">{"04 / PRIVATE GALLERY TOURS · MONTRÉAL"}</Copy></span><h1><Copy id="app.private-gallery-tours.page.extra.2">{"Discover art"}</Copy><br/><em><Copy id="app/private-gallery-tours/page:2">{"with new eyes."}</Copy></em></h1><a href="#page-content" className="ed-link"><Copy id="app/private-gallery-tours/page:3">{"Explore the experience"}</Copy><span>↓</span></a></div><div className="ed-glass"><p><Copy id="app/private-gallery-tours/page:4">{"Begin your art journey with a private guided tour of Montreal’s contemporary art galleries."}</Copy></p><a className="ed-link" href="#tour-request"><Copy id="app.private-gallery-tours.page.extra.3">{"Book a tour "}</Copy><span>↗</span></a></div></section>)},
-{type:"private-gallery-tours-2",label:"Tour story",node:(<section id="page-content" className="wrap ed-about-story"><div className="ed-copy" data-reveal><span className="eyebrow"><Copy id="app/private-gallery-tours/page:5">{"A PERSONAL ART EXPERIENCE"}</Copy></span><h2><Copy id="app/private-gallery-tours/page:6">{"Take a moment"}</Copy><em><Copy id="app/private-gallery-tours/page:7">{"to look closer."}</Copy></em></h2><p><Copy id="app/private-gallery-tours/page:8">{"Discover local artists, explore different styles and develop a better understanding of the art that resonates with your interests and personal taste."}</Copy></p></div><figure className="ed-photo" data-reveal><EditableImage field="app.private-gallery-tours.page.image.4" src={art(3)} alt="Visitors discovering artworks in a gallery" sizes="(max-width: 900px) 100vw, 45vw" loading="lazy"/></figure></section>)},
-{type:"private-gallery-tours-3",label:"Booking form",node:(<section id="tour-request" className="ed-form-section"><div className="ed-form-intro" data-reveal><span className="eyebrow"><Copy id="app/private-gallery-tours/page:9">{"YOUR VISIT / MONTRÉAL"}</Copy></span><h2><Copy id="app.private-gallery-tours.page.extra.5">{"Plan your "}</Copy><em><Copy id="app.private-gallery-tours.page.extra.6">{"visit."}</Copy></em></h2><p><Copy id="app/private-gallery-tours/page:10">{"Share your preferred date and time. A request is not a confirmed booking."}</Copy></p><EditableImage field="app.private-gallery-tours.page.image.7" src={art(4)} alt="Artwork displayed in a gallery space" sizes="(max-width: 900px) 100vw, 45vw" loading="lazy"/></div><div className="ed-form-panel" data-reveal><RequestForm kind="tour"/></div></section>)},
-{type:"private-gallery-tours-4",label:"Testimonials",node:(<section id="testimonials" className="ed-review wrap"><div data-reveal><ReviewWindow><span className="eyebrow"><Copy id="app/private-gallery-tours/page:11">{"CLIENT EXPERIENCES"}</Copy></span><h2><Copy id="app.private-gallery-tours.page.extra.8">{"Art through "}</Copy><em><Copy id="app.private-gallery-tours.page.extra.9">{"your eyes."}</Copy></em></h2><Testimonials/></ReviewWindow></div><details className="ed-review-form"><summary><Copy id="app/private-gallery-tours/page:12">{"Share your experience"}</Copy><span>+</span></summary><RequestForm kind="review"/></details></section>)},
-{type:"private-gallery-tours-5",label:"Tour closing",node:(<EditorialEnd title="Have something else in mind?" href="/contact" label="Get in touch"/>)},
-{type:"contact-1",label:"Contact form",node:(<section className="ed-contact-layout"><div className="ed-contact-copy"><span className="eyebrow"><Copy id="app.contact.page.extra.1">{"05 / CONTACT"}</Copy></span><h1><Copy id="app/contact/page:1">{"Let’s start a"}</Copy><em><Copy id="app/contact/page:2">{"conversation."}</Copy></em></h1><p><Copy id="app/contact/page:3">{"Tell us about your project, collection or interest in contemporary art."}</Copy></p><div className="ed-contact-location"><span><Copy id="app/contact/page:4">{"BASED IN MONTRÉAL, CANADA"}</Copy></span><p><Copy id="app/contact/page:5">{"Working with clients across Canada."}</Copy></p></div><figure><EditableImage field="app.contact.page.image.2" src={art(12)} alt="Detail of textured artwork" sizes="(max-width: 900px) 100vw, 45vw"/><figcaption><Copy id="app/contact/page:6">{"ART / PEOPLE / SPACES"}</Copy></figcaption></figure></div><div className="ed-form-panel"><span className="eyebrow"><Copy id="app/contact/page:7">{"GENERAL ENQUIRIES"}</Copy></span><h2><Copy id="app/contact/page:8">{"Get in touch."}</Copy></h2><RequestForm kind="contact"/></div></section>)}];}
+{type:"about-1",label:"About hero",node:aboutHero()},
+{type:"about-2",label:"Philosophy",node:aboutPhilosophy()},
+{type:"about-3",label:"About story",node:aboutStory()},
+{type:"about-4",label:"Immersive art",node:aboutImmersiveArt()},
+{type:"about-5",label:"About closing",node:aboutClosing()},
+{type:"services-1",label:"Services hero",node:servicesHero()},
+{type:"services-2",label:"Service navigation",node:servicesNavigation()},
+{type:"services-3",label:"Service details",node:servicesDetails()},
+{type:"services-4",label:"Services closing",node:servicesClosing()},
+{type:"art-perspectives-1",label:"Art hero",node:artPerspectivesHero()},
+{type:"art-perspectives-2",label:"Areas of interest",node:artPerspectivesAreasOfInterest()},
+{type:"art-perspectives-3",label:"Art collection",node:artPerspectivesCollection()},
+{type:"art-perspectives-4",label:"Art closing",node:artPerspectivesClosing()},
+{type:"private-gallery-tours-1",label:"Tour hero",node:toursHero()},
+{type:"private-gallery-tours-2",label:"Tour story",node:toursStory()},
+{type:"private-gallery-tours-3",label:"Booking form",node:toursBookingForm()},
+{type:"private-gallery-tours-4",label:"Testimonials",node:toursTestimonials()},
+{type:"private-gallery-tours-5",label:"Tour closing",node:toursClosing()},
+{type:"contact-1",label:"Contact form",node:contactForm()}];}

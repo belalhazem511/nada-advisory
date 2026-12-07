@@ -1,0 +1,7 @@
+// contact-1 — Contact form. JSX moved verbatim from lib/section-catalog.tsx.
+import {Copy} from '@/shared/components/copy';
+import {EditableImage} from '@/shared/components/editable-image';
+import RequestForm from '@/components/request-form';
+import {art} from '@/shared/utils/artwork';
+
+export function contactForm(){return <section className="ed-contact-layout"><div className="ed-contact-copy"><span className="eyebrow"><Copy id="app.contact.page.extra.1">{"05 / CONTACT"}</Copy></span><h1><Copy id="app/contact/page:1">{"Let’s start a"}</Copy><em><Copy id="app/contact/page:2">{"conversation."}</Copy></em></h1><p><Copy id="app/contact/page:3">{"Tell us about your project, collection or interest in contemporary art."}</Copy></p><div className="ed-contact-location"><span><Copy id="app/contact/page:4">{"BASED IN MONTRÉAL, CANADA"}</Copy></span><p><Copy id="app/contact/page:5">{"Working with clients across Canada."}</Copy></p></div><figure><EditableImage field="app.contact.page.image.2" src={art(12)} alt="Detail of textured artwork" sizes="(max-width: 900px) 100vw, 45vw"/><figcaption><Copy id="app/contact/page:6">{"ART / PEOPLE / SPACES"}</Copy></figcaption></figure></div><div className="ed-form-panel"><span className="eyebrow"><Copy id="app/contact/page:7">{"GENERAL ENQUIRIES"}</Copy></span><h2><Copy id="app/contact/page:8">{"Get in touch."}</Copy></h2><RequestForm kind="contact"/></div></section>}

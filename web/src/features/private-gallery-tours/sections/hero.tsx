@@ -1,0 +1,6 @@
+// private-gallery-tours-1 — Tour hero. JSX moved verbatim from lib/section-catalog.tsx.
+import {Copy} from '@/shared/components/copy';
+import {EditableImage} from '@/shared/components/editable-image';
+import {art} from '@/shared/utils/artwork';
+
+export function toursHero(){return <section className="ed-tour-hero"><EditableImage field="app.private-gallery-tours.page.image.1" src={art(7)} alt="Contemporary art gallery interior" sizes="100vw" fetchPriority="high"/><div className="ed-tour-title"><span className="eyebrow"><Copy id="app/private-gallery-tours/page:1">{"04 / PRIVATE GALLERY TOURS · MONTRÉAL"}</Copy></span><h1><Copy id="app.private-gallery-tours.page.extra.2">{"Discover art"}</Copy><br/><em><Copy id="app/private-gallery-tours/page:2">{"with new eyes."}</Copy></em></h1><a href="#page-content" className="ed-link"><Copy id="app/private-gallery-tours/page:3">{"Explore the experience"}</Copy><span>↓</span></a></div><div className="ed-glass"><p><Copy id="app/private-gallery-tours/page:4">{"Begin your art journey with a private guided tour of Montreal’s contemporary art galleries."}</Copy></p><a className="ed-link" href="#tour-request"><Copy id="app.private-gallery-tours.page.extra.3">{"Book a tour "}</Copy><span>↗</span></a></div></section>}
