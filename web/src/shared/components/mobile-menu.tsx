@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
 import {Copy} from './copy';
-import ThemeToggle from './theme-toggle';
 
 export default function MobileMenu({items}:{items:string[][]}){
  const [open,setOpen]=useState(false);
@@ -34,7 +33,6 @@ export default function MobileMenu({items}:{items:string[][]}){
    <Copy id="components.site.extra.2">{open?'Close':'Menu'}</Copy>
   </button>
   <nav id="mobile-navigation" className="mobile-menu-panel" aria-label="Mobile navigation" aria-hidden={!open} inert={!open}>
-   <ThemeToggle />
    {items.map(([name,path],index)=><Link key={path} href={path} style={{'--menu-index':index} as React.CSSProperties} onClick={()=>closeMenu(true)}><Copy id={`nav.${path}`}>{name}</Copy><span aria-hidden="true">↗</span></Link>)}
   </nav>
  </div>;

@@ -38,7 +38,7 @@
 .feedback-mark{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;font:600 12px var(--sans);background:#ffffffa8}
 .form-feedback.is-success .feedback-mark{color:#355b43}
 .form-feedback.is-error .feedback-mark{color:#a04f3d}
-.form input:focus,.form textarea:focus,.form select:focus{border-color:#8c795d;box-shadow:0 0 0 3px #8c795d16;outline:none;transition:border-color .25s,box-shadow .25s}
+.form input:focus,.form textarea:focus,.form select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8c795d16;outline:none;transition:border-color .25s,box-shadow .25s}
 .form input:invalid:not(:placeholder-shown),.form textarea:invalid:not(:placeholder-shown){border-color:#b87967}
 @keyframes form-feedback-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 

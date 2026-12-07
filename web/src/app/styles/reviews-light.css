@@ -1,14 +1,14 @@
 /* V16 — light testimonial gallery with soft architectural shadows */
 .v13-reviews .public-review-window,.ed-review .public-review-window{background:#F7F6F2;color:#202622}
-.public-review-window .eyebrow{color:#766044}
+.public-review-window .eyebrow{color:var(--accent)}
 .public-review-window h2{color:#202622}
 .review-carousel .review-card-grid blockquote{background:#fffefa;color:#202622;border:1px solid #e5e1d8;box-shadow:0 4px 12px #20262209,0 18px 42px -10px #20262226;transition:box-shadow .35s,border-color .35s}
 .review-carousel .review-card-grid blockquote:hover{border-color:#cfc7b8;box-shadow:0 8px 20px #2026220d,0 24px 48px -12px #20262230}
 .review-card-top{border-bottom-color:#e5e1d8}
-.review-card-top .review-quote{color:#a28b68}
+.review-card-top .review-quote{color:var(--accent)}
 .review-card-kicker{color:#6b6b60}
 .review-carousel .review-card-grid blockquote p{color:#202622}
-.review-carousel .review-card-grid cite{color:#766044;border-top-color:#e5e1d8}
+.review-carousel .review-card-grid cite{color:var(--accent);border-top-color:#e5e1d8}
 .review-carousel-nav{color:#625f57}
 .review-carousel-nav button{color:#202622;border-color:#20262255}
 .review-carousel-nav button:hover:not(:disabled){background:#202622;color:#F7F6F2;border-color:#202622}

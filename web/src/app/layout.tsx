@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     siteName: "Nada Advisory",
     title: "Nada Advisory | Contemporary Art Advisory",
     description: "Boutique art advisory and curation practice connecting contemporary art with businesses, interior professionals and private collectors in Montreal.",
-    images: [{ url: "/brand/nada-logo.png", width: 1200, height: 630, alt: "Nada Advisory" }],
+    images: [{ url: "/brand/nada-logo.png", width: 2048, height: 341, alt: "Nada Advisory" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -49,7 +49,7 @@ export default async function RootLayout({
 }>) {
   const s=await read(); const admin=await authorized();
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`} data-scroll-behavior="smooth">
+    <html suppressHydrationWarning lang="en" className={`${serif.variable} ${sans.variable}`} data-scroll-behavior="smooth">
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{__html:`(()=>{try{const saved=localStorage.getItem("nada-theme");const prefersDark=window.matchMedia("(prefers-color-scheme: dark)").matches;const theme=saved==="light"||saved==="dark"?saved:(prefersDark?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(e){}})();`}} />
         <a className="skip-link" href="#main-content">Skip to content</a>

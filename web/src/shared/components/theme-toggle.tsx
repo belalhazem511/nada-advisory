@@ -37,18 +37,25 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!mounted) return;
-    applyTheme(theme);
-  }, [theme, mounted]);
-
   return (
     <button
       type="button"
       className={`theme-toggle${compact ? ' compact' : ''}`}
       aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
       title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
+      aria-pressed={theme === 'dark'}
+      onClick={() => {
+        const next = theme === 'dark' ? 'light' : 'dark';
+        const doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+        const update = () => { applyTheme(next); setTheme(next); };
+        if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(update);
+        else {
+          update();
+          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.body.animate([{ opacity: 0.82 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+          }
+        }
+      }}
     >
       <span className="theme-toggle-track" aria-hidden="true">
         <span className="theme-toggle-icon sun">☼</span>

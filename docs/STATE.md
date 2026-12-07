@@ -53,3 +53,10 @@ Simplified owner editor and operational dashboard; page-level restore and additi
 
 ## Final cleanup
 See ../FINAL_QA.md for the latest validation results and launch blockers.
+
+## Theme refinement
+- Centered desktop navigation with a single responsive theme control.
+- Supplied monochrome logos prepared as transparent PNGs; dark footer uses the light lettering variant.
+- Maroon #2E0000 accents on light surfaces, pale burgundy on dark text accents for contrast.
+- Active editorial review deck, forms, gallery and interior pages themed without recoloring artworks.
+- Static TS/TSX syntax and CSS parsing passed; full dependency-based build/browser checks not run in this environment.

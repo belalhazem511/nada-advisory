@@ -12,7 +12,7 @@ function ReviewCard({review,position,leaving=false}:{review:Review;position:numb
    <span aria-hidden="true" className="review-quote">“</span>
    <span className="review-card-kicker" aria-hidden="true">CLIENT EXPERIENCE / {String(position+1).padStart(2,'0')}</span>
   </div>
-  <p className="review-message" tabIndex={0} aria-label="Review text">{review.message}</p>
+  <p className="review-message" tabIndex={leaving ? -1 : 0} aria-label="Review text">{review.message}</p>
   {review.name&&<cite>{review.name}</cite>}
  </blockquote>
 }
@@ -39,7 +39,7 @@ export default function Testimonials(){
    <div className="review-deck-live" aria-live="polite" aria-atomic="true">
     <ReviewCard key={rows[current].id} review={rows[current]} position={current}/>
    </div>
-   {leaving&&<div key={`leaving-${deck.revision}`} className="review-deck-exit" aria-hidden="true"><ReviewCard review={leaving} position={previous!} leaving/></div>}
+   {leaving&&<div key={`leaving-${deck.revision}`} className="review-deck-exit" aria-hidden="true" inert><ReviewCard review={leaving} position={previous!} leaving/></div>}
   </div>
   {rows.length>1&&<>
    <div className="review-deck-side-controls" aria-label="Review navigation">
