@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.0] - 2026-12-07
 
+### Added
+
+- GitHub Actions CI workflow (typecheck, test, and build on Node.js 22).
+- Dependabot configuration for npm and GitHub Actions updates.
+- Community health files: issue and pull request templates, security policy,
+  contributing guide, code of conduct, and CODEOWNERS.
+- README status badges and a live-site link, plus this changelog.
+
 ### Changed
 
 - Review cards now use a fixed frame height so the section no longer resizes
@@ -30,7 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accessible validation states.
 - Animated mobile navigation with staggered links and focus management.
 - Dark closing footer and a centered contact invitation.
-- GitHub CI workflow, Dependabot configuration, and community health files.
 
 ### Fixed
 
