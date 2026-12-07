@@ -10,7 +10,7 @@ function ReviewCard({review,position,leaving=false}:{review:Review;position:numb
    <span aria-hidden="true" className="review-quote">“</span>
    <span className="review-card-kicker" aria-hidden="true">CLIENT EXPERIENCE / {String(position+1).padStart(2,'0')}</span>
   </div>
-  <p>{review.message}</p>
+  <p className="review-message" tabIndex={0} aria-label="Review text">{review.message}</p>
   {review.name&&<cite>{review.name}</cite>}
  </blockquote>
 }
