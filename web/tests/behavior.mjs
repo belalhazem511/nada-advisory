@@ -162,26 +162,143 @@ try {
   add('reviews.notice', await page.locator('.owner-feedback').first().innerText().catch(() => '(none)'));
   await page.unroute('**/api/admin');
 
-  // Visual editor: enter edit mode and save a text change (POST mocked).
-  await page.route('**/api/visual', (route) =>
-    json(route, {
-      copy: {},
-      visualCopy: {},
-      visualImages: {},
-      layouts: {},
-      galleryPhotos: {},
-      removedPhotos: {},
-      restoredPages: {},
-      media: {},
-    }),
-  );
+  // Visual editor: enter edit mode, then exercise reorder, hide/show, the image
+  // picker and the modal focus trap before the text save. Saves are mocked.
+  const visualPosts = [];
+  const VISUAL_DATA = {
+    copy: {},
+    visualCopy: {},
+    visualImages: {},
+    layouts: {},
+    galleryPhotos: {},
+    removedPhotos: {},
+    restoredPages: {},
+    media: {},
+  };
+  await page.route('**/api/visual', (route) => {
+    let posted = {};
+    if (route.request().method() === 'POST') {
+      try {
+        posted = JSON.parse(route.request().postData() || '{}');
+      } catch {
+        posted = {};
+      }
+      visualPosts.push(posted);
+    }
+    // Echo the posted layout so the editor keeps the state it just saved.
+    const data = { ...VISUAL_DATA };
+    if (posted.action === 'layout' && posted.page) data.layouts = { [posted.page]: posted.blocks };
+    return json(route, data);
+  });
+  const lastPost = () => visualPosts[visualPosts.length - 1] || {};
+  const guarded = async (name, fn) => {
+    try {
+      await fn();
+    } catch (error) {
+      add(name + '.error', String(error).slice(0, 120));
+    }
+  };
+
   await page.goto(BASE + '/?edit=1', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1500);
   add('editor.textTargets', await page.locator('[data-ve-text]').count());
+  add('editor.blockCount', await page.locator('.ve-block').count());
+  add('editor.toolsPerBlock', await page.locator('.ve-block').first().locator('.ve-section-tools button').count());
+  const firstName = (await page.locator('.ve-block .ve-section-tools span').first().innerText()).split(' · ')[0];
+  add('editor.firstBlock', firstName);
+  add('editor.layoutBefore', visualPosts.length);
+
+  // Drag the first section onto the second using real HTML5 drag events.
+  await guarded('editor.drag', async () => {
+    await page.evaluate(() => {
+      const blocks = [...document.querySelectorAll('.ve-block')];
+      const grip = blocks[0].querySelector('button[aria-label="Drag to reorder"]');
+      const data = new DataTransfer();
+      grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }));
+      blocks[1].dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }));
+      blocks[1].dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+      grip.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: data }));
+    });
+    await page.waitForTimeout(700);
+    add('editor.dragAction', lastPost().action || '(none)');
+    add('editor.layoutOrder', (lastPost().blocks || []).map((b) => b.type).join(','));
+    add('editor.layoutLabels', (await page.locator('.ve-block .ve-section-tools span').allInnerTexts()).map((t) => t.split(' · ')[0]).join(','));
+  });
+
+  // Hide, then show, the first section.
+  await guarded('editor.hide', async () => {
+    await page.locator('.ve-block').first().locator('button[aria-label="Hide section"]').click();
+    await page.waitForTimeout(600);
+    add('editor.hideAction', lastPost().action || '(none)');
+    add('editor.hideFlag', (lastPost().blocks || [])[0]?.hidden);
+    add('editor.hiddenClass', await page.locator('.ve-block').first().getAttribute('class'));
+    await page.locator('.ve-block').first().locator('button[aria-label="Show section"]').click();
+    await page.waitForTimeout(600);
+    add('editor.showFlag', (lastPost().blocks || [])[0]?.hidden);
+  });
+
+  // Image picker: invalid file, then a valid PNG, save, then restore original.
+  await guarded('editor.image', async () => {
+    // Pencils are absolutely positioned over the page, so a pointer click can
+    // land on whatever sits on top of them; dispatch the click on the element.
+    await page.locator('.ve-pencil[aria-label="Replace image"]').first().dispatchEvent('click');
+    await page.waitForTimeout(600);
+    add('editor.imageDialog', await page.locator('[role="dialog"]').first().getAttribute('aria-label'));
+    await page.setInputFiles('#ve-photo-file', {
+      name: 'note.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not an image'),
+    });
+    await page.waitForTimeout(300);
+    add('editor.invalidFileError', await page.locator('[role="dialog"] p[role="alert"]').innerText().catch(() => '(none)'));
+    const savePhoto = page.locator('button').filter({ hasText: /^Save photo$/ }).first();
+    add('editor.savePhotoDisabledBefore', await savePhoto.isDisabled());
+    await page.setInputFiles('#ve-photo-file', {
+      name: 'dot.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await page.waitForTimeout(600);
+    add('editor.savePhotoDisabledAfter', await savePhoto.isDisabled());
+    add('editor.previewShown', await page.locator('.ve-preview-img').count());
+    await savePhoto.click();
+    await page.waitForTimeout(700);
+    add('editor.imageAction', lastPost().action || '(none)');
+    add('editor.imageDataPrefix', String(lastPost().data || '').slice(0, 22));
+    add('editor.imageDialogClosed', (await page.locator('[role="dialog"]').count()) === 0);
+  });
+
+  // Focus trap: initial focus, Tab/Shift+Tab containment, Escape, focus return.
+  await guarded('editor.focus', async () => {
+    const pencil = page.locator('.ve-pencil[aria-label="Edit text"]').first();
+    const key = await pencil.getAttribute('data-ve-key');
+    await pencil.dispatchEvent('click');
+    await page.waitForTimeout(600);
+    add('editor.focusInitial', await page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? `${el.tagName.toLowerCase()}${el.getAttribute('aria-label') ? '[' + el.getAttribute('aria-label') + ']' : ''}` : 'none';
+    }));
+    let stays = true;
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      stays = stays && (await page.evaluate(() => !!document.activeElement?.closest('.ve-modal')));
+    }
+    add('editor.tabStaysInDialog', stays);
+    await page.keyboard.press('Shift+Tab');
+    add('editor.shiftTabStaysInDialog', await page.evaluate(() => !!document.activeElement?.closest('.ve-modal')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    add('editor.escapeClosed', (await page.locator('[role="dialog"]').count()) === 0);
+    add('editor.focusReturnedKey', await page.evaluate(() => document.activeElement?.getAttribute('data-ve-key') || 'none'));
+    add('editor.focusReturnedMatches', (await page.evaluate(() => document.activeElement?.getAttribute('data-ve-key') || 'none')) === key);
+  });
+
+  // Text save through the pencil-triggered modal.
   const firstKey = await page.locator('[data-ve-text]').first().getAttribute('data-ve-text');
   add('editor.firstKey', firstKey || '(none)');
-  // The pencil buttons dispatch this same event; using it directly avoids
-  // depending on their animated position.
   await page.evaluate((detail) => {
     window.dispatchEvent(new CustomEvent('nada-edit-image', { detail }));
   }, { key: firstKey, kind: 'text', value: 'Behaviour test copy' });
@@ -191,7 +308,7 @@ try {
   add('editor.panelTextarea', hadTextarea);
   if (hadTextarea) {
     await editorTextarea.fill('Behaviour test copy');
-    const saveButton = page.locator('button').filter({ hasText: /save|apply|done/i }).first();
+    const saveButton = page.locator('[role="dialog"] button').filter({ hasText: /^Save text$/ }).first();
     if (await saveButton.count()) {
       await saveButton.click().catch(() => {});
     } else {
@@ -199,6 +316,7 @@ try {
     }
     await page.waitForTimeout(800);
     add('editor.textareaClosed', (await page.locator('textarea').count()) === 0);
+    add('editor.textAction', lastPost().action || '(none)');
   }
   add('editor.postedVisualSave', requests.some((r) => r.path === '/api/visual' && r.method === 'POST'));
   await page.unroute('**/api/visual');

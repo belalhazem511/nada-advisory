@@ -3,7 +3,7 @@ import "./globals.css";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import {read,authorized} from '../../lib/store';
 import {ContentProvider} from "@/shared/context/content-provider";
-import {VisualToolbar} from '../components/visual-editor';
+import {VisualToolbar} from '../features/editor/components/visual-toolbar';
 import MotionDirector from "@/shared/components/motion-director";
 import { Header } from "@/shared/components/header";
 import { Footer } from "@/shared/components/footer";
