@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useEffect,useRef,useState} from 'react';
-import {Copy} from './content';
+import {Copy} from './copy';
 
 export default function MobileMenu({items}:{items:string[][]}){
  const [open,setOpen]=useState(false);

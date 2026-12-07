@@ -1,5 +1,6 @@
-import {Copy,EditableImage} from './content';
+import {Copy} from './copy';
+import {EditableImage} from './editable-image';
 import Link from 'next/link';
-import {art} from './site';
+import {art} from '../utils/artwork';
 export function EditorialHero({number,label,title,accent,image,description}:{number:string,label:string,title:string,accent:string,image:number,description?:string}){return <section className="ed-hero"><div className="ed-hero-copy"><div className="ed-kicker"><span>{number} / <Copy id={`hero.${number}.label`}>{label}</Copy></span><span><Copy id="components.editorial.extra.1">{"MONTRÉAL · CA"}</Copy></span></div><h1><span><i><Copy id={`hero.${number}.title`}>{title}</Copy></i></span><span><i><em><Copy id={`hero.${number}.accent`}>{accent}</Copy></em></i></span></h1>{description&&<p><Copy id={`hero.${number}.description`}>{description}</Copy></p>}<a className="ed-discover" href="#page-content"><Copy id="components.editorial.extra.2">{"Discover "}</Copy><span>↓</span></a></div><div className="ed-hero-art"><EditableImage field="components.editorial.image.3" src={art(image)} alt="Selected art from Nada Advisory" sizes="(max-width: 900px) 100vw, 45vw" fetchPriority="high"/><span><Copy id="components.editorial.extra.4">{"NADA ADVISORY / "}</Copy><Copy id={`hero.${number}.label`}>{label}</Copy></span></div></section>}
 export function EditorialEnd({title,href,label}:{title:string,href:string,label:string}){return <section className="ed-end" data-reveal><span className="eyebrow"><Copy id="components.editorial.extra.5">{"CONTINUE THE EXPERIENCE"}</Copy></span><h2><Copy id="end.title">{title}</Copy></h2><Link href={href} className="ed-link"><Copy id="end.link">{label}</Copy><span>↗</span></Link></section>}

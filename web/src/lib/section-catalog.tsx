@@ -1,10 +1,12 @@
 import {GalleryFigure} from '../components/gallery-photos';
 import type {ReactNode} from "react";
-import {Copy,EditableImage,EditableBackground} from '../components/content';
+import {Copy} from '@/shared/components/copy';
+import {EditableImage,EditableBackground} from '@/shared/components/editable-image';
 import Link from 'next/link';
-import {art,services} from '../components/site';
+import {art} from '@/shared/utils/artwork';
+import {services} from '@/shared/constants/services';
 import {GalleryV4,RoomsV4} from '../components/gallery-v4';
-import {EditorialHero,EditorialEnd} from '../components/editorial';
+import {EditorialHero,EditorialEnd} from '@/shared/components/editorial';
 import PerspectiveGallery from '../components/perspective-gallery';
 import Testimonials,{ReviewWindow} from '../components/testimonials';
 import {ArtworkWalk,ExtraArtWall} from '../components/gallery-photos';

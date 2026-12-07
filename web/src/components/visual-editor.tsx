@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useState,useRef,type ReactNode,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {Scope,useVisual,type Block} from './content';
+import {Scope,useVisual} from '@/shared/context/visual';
+import type {Block} from '@/shared/types/visual';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 type Template={type:string;label:string;node:ReactNode};

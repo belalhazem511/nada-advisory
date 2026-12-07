@@ -1,8 +1,10 @@
 'use client';
-import {Copy,EditableImage} from './content';
+import {Copy} from '@/shared/components/copy';
+import {EditableImage} from '@/shared/components/editable-image';
 import {useState,useRef,useEffect} from 'react';
 import Link from 'next/link';
-import {art,services} from './site';
+import {art} from '@/shared/utils/artwork';
+import {services} from '@/shared/constants/services';
 import {useGalleryPhotos,AddGalleryPhoto,RemoveGalleryPhoto} from './gallery-photos';
 const originals=[13,18,12,17,2,14,10].map(art);
 const pad=(n:number)=>String(n).padStart(2,'0');

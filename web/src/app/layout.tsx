@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import {read,authorized} from '../../lib/store';
-import {ContentProvider} from "../components/content";
+import {ContentProvider} from "@/shared/context/content-provider";
 import {VisualToolbar} from '../components/visual-editor';
-import MotionDirector from "../components/motion";
-import { Header, Footer } from "../components/site";
+import MotionDirector from "@/shared/components/motion-director";
+import { Header } from "@/shared/components/header";
+import { Footer } from "@/shared/components/footer";
 
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-sans" });

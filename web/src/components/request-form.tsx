@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {Copy} from './content';
+import {Copy} from '@/shared/components/copy';
 
 type Feedback={type:'success'|'error';message:string}|null;
 export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
