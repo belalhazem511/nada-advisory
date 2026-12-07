@@ -16,16 +16,16 @@
 }
 .ed-tour-hero .ed-tour-title { min-width: 0; }
 .ed-tour-hero .ed-tour-title h1 { overflow-wrap: normal; text-wrap: balance; }
-/* Editorial interaction system: a fine underline, never a filled hover box.
-   Resting backgrounds, text colours, borders and card geometry remain intact. */
+/* Editorial links use a maroon underline in both modes. Only actual
+   buttons and compact controls receive a maroon surface on hover. */
 :root { --hover-line: #550a19; }
 /* The existing nav underline is reused, rather than drawing a second line. */
 .header .navlinks a::after { background: var(--hover-line); }
 /* Other text actions get a separate line inside their existing bounds. */
-:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select) {
+:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select) {
   position: relative;
 }
-:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after {
+:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: 2px;
@@ -38,25 +38,31 @@
 }
 /* Inset the underline on boxed CTAs; their original surface never changes. */
 :is(.header,.footer,#main-content) :is(.button,.v13-contact-ending>div .v4-link,.v4-room-select)::after { left: 14px; right: 14px; bottom: 8px; }
-/* Dark/photo-backed surfaces need a readable line, especially on a maroon CTA. */
-html[data-theme='dark'] { --hover-line: #d8c8ad; }
-:is(.footer,.v4-entry-glass,.v4-story-glass,.v4-tour-glass,.v4-walk,.ed-end,.ed-glass,.ed-tour-hero,.v4-rooms,.tour,.tour-overlay,.v6-interlude) { --hover-line: #d8c8ad; }
-:is(.button.dark,.v13-contact-ending>div .v4-link) { --hover-line: #d8c8ad; }
 @media (hover: hover) and (pointer: fine) {
   .header .navlinks a:hover:where(:root:not([data-input="touch"]) *)::after,
-  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select):hover:where(:root:not([data-input="touch"]) *):not(:disabled)::after {
+  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select):hover:where(:root:not([data-input="touch"]) *):not(:disabled)::after {
     transform: scaleX(1); transform-origin: left;
   }
+}
+/* Button-only hover: no filled boxes on editorial links or artwork cards. */
+.button.dark,.v13-contact-ending>div .v4-link { background-color:var(--brand-base); border-color:var(--brand-base); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.header,.footer,#main-content) :is(.button,.v13-contact-ending>div .v4-link,.theme-toggle,.review-deck-side-controls button,.review-carousel-nav button,.arrows button,.v4-arrows button,.v4-lightbox button,.v4-lightbox-bar button,.salon-viewer button,.ed-viewer button,.v4-entry-bottom a):hover:where(:root:not([data-input="touch"]) *):not(:disabled) {
+    background-color:var(--interaction)!important;
+    color:var(--interaction-ink)!important;
+    border-color:var(--interaction)!important;
+  }
+  :is(.header,.footer,#main-content) :is(.button,.v13-contact-ending>div .v4-link):hover:where(:root:not([data-input="touch"]) *):not(:disabled)::after { transform:scaleX(0); }
 }
 /* Keyboard focus remains visible; no filled hover effect is used for focus. */
 :is(a,button,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* No hover/press visual state for touch. Real click handlers remain untouched. */
 @media (hover: none), (pointer: coarse) {
   .header .navlinks a::after,
-  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
+  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
   .salon-art .salon-expand { opacity: 1; transform: none; }
 }
-:root[data-input='touch'] :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
+:root[data-input='touch'] :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transition: none; }
+  :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.salon-end a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transition: none; }
 }
