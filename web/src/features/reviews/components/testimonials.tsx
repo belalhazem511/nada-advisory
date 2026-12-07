@@ -1,16 +1,18 @@
 'use client';
 import {useEffect,useState,createContext,useContext,type ReactNode} from 'react';
+import {useVisual} from '@/shared/context/visual';
+import {Copy} from '@/shared/components/copy';
 import {listPublishedReviews} from '@/services/submissions';
 import type {ReviewDto} from '@/shared/types/api';
 type Review=ReviewDto;
 const Reviews=createContext<Review[]>([]);
-export function ReviewWindow({children}:{children:ReactNode}){const [rows,setRows]=useState<Review[]>([]);useEffect(()=>{let live=true;listPublishedReviews().then(v=>{if(live)setRows(v)}).catch(()=>{});return()=>{live=false}},[]);if(!rows.length)return null;return <Reviews.Provider value={rows}><div className="public-review-window">{children}</div></Reviews.Provider>}
+export function ReviewWindow({children}:{children:ReactNode}){const {editing}=useVisual();const [rows,setRows]=useState<Review[]>([]);useEffect(()=>{let live=true;listPublishedReviews().then(v=>{if(live)setRows(v)}).catch(()=>{});return()=>{live=false}},[]);if(!rows.length&&!editing)return null;return <Reviews.Provider value={rows}><div className="public-review-window">{children}</div></Reviews.Provider>}
 // Only the presentation changes; approved reviews still come from ReviewWindow.
 function ReviewCard({review,position,leaving=false}:{review:Review;position:number;leaving?:boolean}){
  return <blockquote className={`review-paper ${leaving?'review-paper-out':'review-paper-current'}`} aria-hidden={leaving||undefined}>
   <div className="review-card-top">
    <span aria-hidden="true" className="review-quote">“</span>
-   <span className="review-card-kicker" aria-hidden="true">CLIENT EXPERIENCE / {String(position+1).padStart(2,'0')}</span>
+   <span className="review-card-kicker" aria-hidden="true"><Copy id="reviews.card.kicker">CLIENT EXPERIENCE / </Copy>{String(position+1).padStart(2,'0')}</span>
   </div>
   <p className="review-message" tabIndex={leaving ? -1 : 0} aria-label="Review text">{review.message}</p>
   {review.name&&<cite>{review.name}</cite>}

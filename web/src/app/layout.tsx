@@ -1,3 +1,4 @@
+import {OrderEditor} from '@/features/editor/components/order-editor';
 import type { Metadata } from "next";
 import "./globals.css";
 import { Cormorant_Garamond, Inter } from "next/font/google";
@@ -53,7 +54,7 @@ export default async function RootLayout({
       <body suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{__html:`(()=>{try{const saved=localStorage.getItem("nada-theme-choice");const theme=saved==="dark"?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(e){}})();`}} />
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}}}><Header/><MotionDirector/><div id="main-content" tabIndex={-1}>{children}</div><Footer/><VisualToolbar/></ContentProvider>
+        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}}}><Header/><MotionDirector/><div id="main-content" tabIndex={-1}>{children}</div><Footer/><VisualToolbar/><OrderEditor/></ContentProvider>
       </body>
     </html>
   );
