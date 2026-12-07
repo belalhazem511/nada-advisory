@@ -1,0 +1,59 @@
+/* Single interaction colour. Beige remains a resting accent on dark surfaces. */
+:root { --interaction: #550a19; --interaction-ink: #fffaf5; }
+/* Stable tour entrance: no first-paint motion or live backdrop sampling on this
+   hero. Keep the rest of the page's scroll reveals and theme transitions. */
+.ed-tour-hero { background: #202622; }
+.ed-tour-hero, .ed-tour-hero > img, .ed-tour-hero .ed-tour-title,
+.ed-tour-hero .ed-tour-title *, .ed-tour-hero .ed-glass, .ed-tour-hero .ed-glass > * {
+  animation: none !important;
+}
+.ed-tour-hero > img, .ed-tour-hero .ed-tour-title, .ed-tour-hero .ed-glass,
+.ed-tour-hero .ed-glass > * { opacity: 1; transform: none; clip-path: none; }
+.ed-tour-hero .ed-glass {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: linear-gradient(145deg, rgba(36,43,39,.96), rgba(19,25,21,.90));
+  border-color: rgba(255,255,255,.20);
+}
+.ed-tour-hero .ed-tour-title { min-width: 0; }
+.ed-tour-hero .ed-tour-title h1 { overflow-wrap: normal; text-wrap: balance; }
+/* Reserve space for hover highlights; never change the geometry on hover. */
+.header .navlinks a, .footerlinks a { border-radius: 2px; }
+.header .navlinks a { padding-inline: 3px; }
+.header .navlinks a::after { background: var(--interaction); }
+/* Only a real hover-capable pointer receives persistent hover styling. */
+@media (hover: hover) and (pointer: fine) {
+  .header .navlinks a:hover:where(:root:not([data-input="touch"]) *) {
+    color: var(--interaction) !important;
+  }
+  html[data-theme='dark'] .header .navlinks a:hover:where(:root:not([data-input="touch"]) *),
+  .footerlinks a:hover:where(:root:not([data-input="touch"]) *) {
+    background-color: var(--interaction); color: var(--interaction-ink) !important;
+    box-shadow: 4px 0 var(--interaction), -4px 0 var(--interaction);
+  }
+  .header .mobile-menu-panel a:hover:where(:root:not([data-input="touch"]) *),
+  :is(.ed-service-index, .salon-end, .v4-gallery-controls, .gallerybar) a:hover:where(:root:not([data-input="touch"]) *),
+  .ed-review-form summary:hover:where(:root:not([data-input="touch"]) *) {
+    background-color: var(--interaction) !important; color: var(--interaction-ink) !important;
+  }
+  :is(.header .mobile-menu-panel,.ed-service-index) a:hover:where(:root:not([data-input="touch"]) *) span {
+    color: var(--interaction-ink) !important;
+  }
+  :is(.button,.circle-link,.theme-toggle,.mobile-menu-trigger,.arrows button,.gallery-controls button,.v4-arrows button,.v4-lightbox button,.salon-viewer button,.ed-viewer button,.review-deck-side-controls button,.review-carousel-nav button,.public-review-nav button,.v4-entry-bottom a,.ve-pencil,.ve-section-tools button,.ve-x,.owner-side button,.owner-side a,.owner-card button,.ve-template-list button):hover:where(:root:not([data-input="touch"]) *):not(:disabled) {
+    background-color: var(--interaction) !important; color: var(--interaction-ink) !important; border-color: var(--interaction) !important;
+  }
+  :is(.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a):hover:where(:root:not([data-input="touch"]) *) {
+    background-color: var(--interaction) !important; color: var(--interaction-ink) !important; border-color: var(--interaction) !important;
+  }
+  :is(.salon-art:hover,.ed-art-wall button:hover,.v4-frame:hover):where(:root:not([data-input="touch"]) *) :is(.salon-expand,.v4-frame-expand,span) {
+    background-color: var(--interaction); color: var(--interaction-ink);
+  }
+  .review-carousel .review-card-grid blockquote:hover:where(:root:not([data-input="touch"]) *) { border-color: var(--interaction); }
+  .ve-block-edit :is([data-ve-text],img[data-ve-image]):hover:where(:root:not([data-input="touch"]) *) { outline-color: var(--interaction); }
+}
+/* Touch receives a momentary press cue only; no simulated sticky hover. */
+@media (hover: none), (pointer: coarse) {
+  :is(.header,.footer,#main-content) :is(a,button,summary):active:not(:disabled) { opacity: .82; }
+  .salon-art .salon-expand { opacity: 1; transform: none; }
+}
+/* Preserve keyboard accessibility without forcing pointer hover on touch. */
+:is(a,button,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

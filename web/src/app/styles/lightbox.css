@@ -9,7 +9,8 @@
 .v4-lightbox-figure img{height:min(72vh,760px)!important;background:#f7f2e8!important;box-shadow:none!important}
 .v4-lightbox-bar{width:fit-content;margin:18px auto 0;padding:10px 18px!important;border-radius:999px;background:rgba(247,244,237,.94);border:1px solid rgba(255,255,255,.5);box-shadow:0 14px 38px rgba(0,0,0,.16);letter-spacing:.14em!important;font-size:12px!important}
 .v4-lightbox-bar button{width:44px;height:44px;background:transparent;border-color:rgba(37,37,33,.38);color:#222}
-.v4-lightbox-bar button:hover{background:#252521;color:#f7f6f2}
+@media (hover: hover) and (pointer: fine){
+.v4-lightbox-bar button:hover:where(:root:not([data-input="touch"]) *){background:#252521;color:#f7f6f2}}
 .v4-close{right:-12px!important;top:-12px!important;width:48px!important;height:48px!important;background:rgba(247,244,237,.96)!important;border:1px solid rgba(255,255,255,.6)!important;box-shadow:0 12px 24px rgba(0,0,0,.15)}
 @media(max-width:800px){
   .v4-lightbox{padding:14px!important}

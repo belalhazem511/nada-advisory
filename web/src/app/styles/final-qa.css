@@ -33,12 +33,16 @@
 .v13-contact-ending>div .eyebrow{display:block}
 .v13-contact-ending>div h2{margin:18px auto 28px;max-width:760px}
 .v13-contact-ending>div .v4-link{display:inline-flex;align-items:center;justify-content:center;gap:18px;padding:14px 24px;margin-inline:auto;border:1px solid #202622;background:#202622;color:#f8f6f1;transition:background .25s,color .25s,transform .25s;}
-.v13-contact-ending>div .v4-link:hover{background:transparent;color:#202622;transform:translateY(-2px)}
+@media (hover: hover) and (pointer: fine){
+.v13-contact-ending>div .v4-link:hover:where(:root:not([data-input="touch"]) *){background:transparent;color:#202622;transform:translateY(-2px)}
+}
 /* Dark closing footer across all public pages. */
 body>.footer,.footer{background:#202622;color:#f8f6f1;border-top:1px solid #3a403a;padding:54px 0 24px}
 .footer p,.footer .footer-bottom{color:#d0cabe}
 .footerlinks a{color:#f1eee7;transition:color .2s}
-.footerlinks a:hover{color:#c9b48f}
+@media (hover: hover) and (pointer: fine){
+.footerlinks a:hover:where(:root:not([data-input="touch"]) *){color:#c9b48f}
+}
 .footer .wordmark img{filter:brightness(0) invert(1)}
 .footer .footer-bottom{border-top-color:#ffffff30}
 /* Keep section editor controls in their own toolbar row, never layered over artwork. */

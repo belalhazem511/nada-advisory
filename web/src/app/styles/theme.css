@@ -80,17 +80,26 @@ p{color:var(--muted)}
 ::selection{background:color-mix(in srgb, var(--accent) 18%, white)}
 .skip-link:focus{background:var(--ink);color:var(--paper)}
 .header{background:var(--header-bg);border-bottom-color:var(--line)}
-.navlinks a:hover,.textlink:hover,.footerlinks a:hover,.mobile-menu-panel a:hover{color:var(--accent)}
+@media (hover: hover) and (pointer: fine){
+.navlinks a:hover:where(:root:not([data-input="touch"]) *),.textlink:hover:where(:root:not([data-input="touch"]) *),.footerlinks a:hover:where(:root:not([data-input="touch"]) *),.mobile-menu-panel a:hover:where(:root:not([data-input="touch"]) *){color:var(--accent)}
+}
 .button{border-color:var(--ink);color:var(--ink);background:transparent}
-.button:hover,.button.dark{background:var(--ink);color:var(--paper)}
-.button.dark:hover{background:color-mix(in srgb,var(--ink) 82%,white)}
+.button.dark{background:var(--ink);color:var(--paper)}
+@media (hover: hover) and (pointer: fine){
+.button:hover:where(:root:not([data-input="touch"]) *){background:var(--ink);color:var(--paper)}
+}
+@media (hover: hover) and (pointer: fine){
+.button.dark:hover:where(:root:not([data-input="touch"]) *){background:color-mix(in srgb,var(--ink) 82%,white)}
+}
 .art-section{background:var(--paper-soft)}
 .notice{border-left-color:var(--accent)}
 .form input,.form textarea,.form select{border-color:var(--line);color:var(--ink);background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .footer{background:var(--paper-soft);border-top-color:var(--line)}
 .footer-bottom{border-top-color:var(--line)}
 .arrows button{border-color:var(--line);color:var(--ink)}
-.arrows button:hover{background:var(--ink);color:var(--paper)}
+@media (hover: hover) and (pointer: fine){
+.arrows button:hover:where(:root:not([data-input="touch"]) *){background:var(--ink);color:var(--paper)}
+}
 
 .nav-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
 .theme-toggle{
@@ -98,7 +107,9 @@ p{color:var(--muted)}
   background:color-mix(in srgb,var(--panel) 88%,transparent);color:var(--ink);min-height:44px
 }
 .theme-toggle.compact{padding:8px 10px}
-.theme-toggle:hover{border-color:var(--line-strong);box-shadow:var(--shadow)}
+@media (hover: hover) and (pointer: fine){
+.theme-toggle:hover:where(:root:not([data-input="touch"]) *){border-color:var(--line-strong);box-shadow:var(--shadow)}
+}
 .theme-toggle-label{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
 .theme-toggle-track{
   position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;
@@ -165,7 +176,9 @@ html[data-theme='dark'] .review-carousel .review-card-grid blockquote{
 }
 html[data-theme='dark'] .review-carousel .review-card-grid blockquote p{color:var(--ink)!important}
 html[data-theme='dark'] .review-carousel-nav button{color:var(--ink)!important;border-color:rgba(244,239,230,.22)!important}
-html[data-theme='dark'] .review-carousel-nav button:hover:not(:disabled){background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+@media (hover: hover) and (pointer: fine){
+html[data-theme='dark'] .review-carousel-nav button:hover:where(:root:not([data-input="touch"]) *):not(:disabled){background:var(--ink)!important;color:var(--paper)!important;border-color:var(--ink)!important}
+}
 
 /* Editorial and shared sections */
 html[data-theme='dark'] .ed-section,
@@ -219,17 +232,29 @@ html[data-theme='dark'] .brand-logo .brand-logo-dark,.brand-logo-on-dark .brand-
 .header .nav-actions{justify-self:end;margin:0;gap:12px;min-width:0}
 .header .nav-actions>.button{white-space:nowrap;padding-inline:16px;gap:12px}
 .header .navlinks a,.ed-link,.ed-discover,.v4-link,.textlink{transition:color .25s,border-color .25s,background-color .25s}
-html:not([data-theme='dark']) .header .navlinks a:hover,html:not([data-theme='dark']) .header .mobile-menu-panel a:hover,html:not([data-theme='dark']) .ed-service-index a:hover,html:not([data-theme='dark']) .ed-link:hover,html:not([data-theme='dark']) .ed-discover:hover,html:not([data-theme='dark']) .textlink:hover{color:var(--brand-maroon)}
+@media (hover: hover) and (pointer: fine){
+html:not([data-theme='dark']) .header .navlinks a:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .header .mobile-menu-panel a:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .ed-service-index a:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .ed-link:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .ed-discover:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .textlink:hover:where(:root:not([data-input="touch"]) *){color:var(--brand-maroon)}
+}
 
-.header .button:hover,.button.dark,.button.dark:hover,.v13-contact-ending>div .v4-link,.review-editorial-deck .review-deck-side-controls button:hover:not(:disabled){background:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon)}
-.header .button:hover,.theme-toggle:hover{border-color:var(--accent)}
+.button.dark,.v13-contact-ending>div .v4-link{background:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon)}
+
+@media (hover: hover) and (pointer: fine){
+
+.header .button:hover:where(:root:not([data-input="touch"]) *),.button.dark:hover:where(:root:not([data-input="touch"]) *),.review-editorial-deck .review-deck-side-controls button:hover:where(:root:not([data-input="touch"]) *):not(:disabled){background:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon)}
+}
+@media (hover: hover) and (pointer: fine){
+.header .button:hover:where(:root:not([data-input="touch"]) *),.theme-toggle:hover:where(:root:not([data-input="touch"]) *){border-color:var(--accent)}
+}
 .theme-toggle{border-radius:99px;padding:5px!important;min-height:36px;box-shadow:none!important}
 .theme-toggle-track{width:56px;height:24px}
 html[data-theme='dark'] .theme-toggle-thumb{background:#d8c8ad;transform:translateX(32px)}
 .footer{background:#202622;color:#f8f6f1;border-color:#3a403a}
 .footer .wordmark{width:clamp(165px,17vw,230px)}
 .footer .footer-bottom{border-color:#ffffff30}
-.footerlinks a:hover,.ed-end .eyebrow,.v4-walk .eyebrow,.v4-track-note{color:var(--accent-on-dark)}
+.ed-end .eyebrow,.v4-walk .eyebrow,.v4-track-note{color:var(--accent-on-dark)}
+@media (hover: hover) and (pointer: fine){
+.footerlinks a:hover:where(:root:not([data-input="touch"]) *){color:var(--accent-on-dark)}
+}
 .brand-intro-mark .brand-logo{width:clamp(240px,36vw,500px)}
 .brand-intro-mark .brand-logo img{width:100%}
 .owner-side>img,.owner-login>img{width:min(100%,210px);height:auto}
@@ -244,9 +269,13 @@ html[data-theme='dark'] .ed-hero-art span,html[data-theme='dark'] .ed-photo figc
 html[data-theme='dark'] .ed-art-wall button span,html[data-theme='dark'] .salon-expand,html[data-theme='dark'] .v4-frame-expand{background:var(--panel);color:var(--ink)}
 html[data-theme='dark'] .ed-end,html[data-theme='dark'] .v6-interlude{background:#101612;color:#fffaf5}
 html[data-theme='dark'] .v4-lightbox-bar button{color:var(--ink)}
-html[data-theme='dark'] .v4-lightbox-bar button:hover{background:var(--brand-maroon);color:#fffaf5}
+@media (hover: hover) and (pointer: fine){
+html[data-theme='dark'] .v4-lightbox-bar button:hover:where(:root:not([data-input="touch"]) *){background:var(--brand-maroon);color:#fffaf5}
+}
 html[data-theme='dark'] .v13-contact-ending>div .v4-link{color:#fffaf5;border-color:#d8c8ad55}
-.v13-contact-ending>div .v4-link:hover{background:#550a19;color:#fffaf5;border-color:#550a19}
+@media (hover: hover) and (pointer: fine){
+.v13-contact-ending>div .v4-link:hover:where(:root:not([data-input="touch"]) *){background:#550a19;color:#fffaf5;border-color:#550a19}
+}
 html[data-theme='dark'] .form input,html[data-theme='dark'] .form textarea,html[data-theme='dark'] .form select{color:var(--ink);border-color:var(--line-strong);background:var(--panel)}
 html[data-theme='dark'] .form :is(input,textarea)::placeholder{color:var(--muted)}
 html[data-theme='dark'] .form-feedback.is-success{background:#263a2c;color:#d6ecd9;border-color:#476550}
@@ -284,16 +313,28 @@ html[data-theme='dark'] .ed .form select option{background:var(--panel);color:va
 html[data-theme='dark'] .v13-review-section{border-color:var(--line)}
 html[data-theme='dark'] .ed-art-wall figcaption,html[data-theme='dark'] .ed-art-wall button{color:var(--ink)}
 html[data-theme='dark'] .review-editorial-deck .review-paper .review-message:focus-visible{outline-color:var(--accent)}
-html[data-theme='dark'] .review-editorial-deck .review-deck-side-controls button:hover:not(:disabled){border-color:var(--accent)}
+@media (hover: hover) and (pointer: fine){
+html[data-theme='dark'] .review-editorial-deck .review-deck-side-controls button:hover:where(:root:not([data-input="touch"]) *):not(:disabled){border-color:var(--accent)}
+}
 html[data-theme='dark'] .v4-walk .v4-track-note{color:var(--muted)}
-html[data-theme='dark'] .v4-entry-glass a:hover,html[data-theme='dark'] .ed-glass a:hover,.v4-entry-glass a:hover,.ed-glass a:hover{color:var(--accent-on-dark)}
-html[data-theme='dark'] .ed-end .ed-link:hover,.footerlinks a:hover{color:var(--accent-on-dark)}
+@media (hover: hover) and (pointer: fine){
+html[data-theme='dark'] .v4-entry-glass a:hover:where(:root:not([data-input="touch"]) *),html[data-theme='dark'] .ed-glass a:hover:where(:root:not([data-input="touch"]) *),.v4-entry-glass a:hover:where(:root:not([data-input="touch"]) *),.ed-glass a:hover:where(:root:not([data-input="touch"]) *){color:var(--accent-on-dark)}
+}
+@media (hover: hover) and (pointer: fine){
+html[data-theme='dark'] .ed-end .ed-link:hover:where(:root:not([data-input="touch"]) *),.footerlinks a:hover:where(:root:not([data-input="touch"]) *){color:var(--accent-on-dark)}
+}
 html:not([data-theme='dark']) .salon-kicker{color:var(--brand-maroon)}
-html:not([data-theme='dark']) .v4-link:hover:not(.v13-contact-ending .v4-link){color:var(--brand-maroon)}
-html:not([data-theme='dark']) .v4-walk .v4-link:hover,.v4-story-glass .v4-link:hover,.v4-tour-glass .v4-link:hover{color:var(--accent-on-dark)}
+@media (hover: hover) and (pointer: fine){
+html:not([data-theme='dark']) .v4-link:hover:where(:root:not([data-input="touch"]) *):not(.v13-contact-ending .v4-link){color:var(--brand-maroon)}
+}
+@media (hover: hover) and (pointer: fine){
+html:not([data-theme='dark']) .v4-walk .v4-link:hover:where(:root:not([data-input="touch"]) *),.v4-story-glass .v4-link:hover:where(:root:not([data-input="touch"]) *),.v4-tour-glass .v4-link:hover:where(:root:not([data-input="touch"]) *){color:var(--accent-on-dark)}
+}
 /* Restore menu entrance/exit easing; theme switching must not override it. */
 .mobile-menu-panel{transition:opacity .28s ease,transform .38s cubic-bezier(.2,.75,.2,1),visibility .28s,background-color .45s,color .45s,border-color .45s}
 @media(max-width:700px){.header .mobile-menu-panel{right:0;width:min(390px,calc(100vw - 36px))}}
 @media(prefers-reduced-motion:reduce){.mobile-menu-panel{transition:none!important}::view-transition-old(root),::view-transition-new(root){animation:none!important}}
-html:not([data-theme='dark']) .button:hover,html:not([data-theme='dark']) .circle-link:hover,html:not([data-theme='dark']) .v4-arrows button:hover,html:not([data-theme='dark']) .arrows button:hover{background:var(--brand-maroon);border-color:var(--brand-maroon);color:#fffaf5}
+@media (hover: hover) and (pointer: fine){
+html:not([data-theme='dark']) .button:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .circle-link:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .v4-arrows button:hover:where(:root:not([data-input="touch"]) *),html:not([data-theme='dark']) .arrows button:hover:where(:root:not([data-input="touch"]) *){background:var(--brand-maroon);border-color:var(--brand-maroon);color:#fffaf5}
+}
 html[data-theme='dark'] .review-editorial-deck .review-deck-side-controls button{box-shadow:0 5px 18px #0003}
