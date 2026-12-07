@@ -3,8 +3,7 @@
 .review-editorial-deck .review-deck-stage{position:relative}
 .review-editorial-deck .review-deck-side-controls{position:absolute;z-index:5;inset-inline:0;top:16px;bottom:58px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
 .review-editorial-deck .review-deck-side-controls button{width:46px;height:46px;display:grid;place-items:center;border:1px solid #20262245;border-radius:50%;background:#fffefa;color:#202622;box-shadow:0 5px 18px #20262212;pointer-events:auto;transition:background .25s,color .25s,border-color .25s,transform .25s}
-@media (hover: hover) and (pointer: fine){
-.review-editorial-deck .review-deck-side-controls button:hover:where(:root:not([data-input="touch"]) *):not(:disabled){background:#202622;color:#f7f6f2;border-color:#202622;transform:scale(1.04)}}
+
 .review-editorial-deck .review-deck-side-controls button:disabled{opacity:.28;cursor:default}
 .review-editorial-deck .review-deck-pagination{width:min(100%,150px);display:flex;flex-direction:column;align-items:center;gap:9px;margin:clamp(24px,3vw,36px) auto 0;font:500 11px/1.4 var(--sans);letter-spacing:.14em;color:#625f57;font-variant-numeric:tabular-nums}
 .review-editorial-deck .review-deck-pagination progress{appearance:none;width:100%;height:2px;border:0;background:#e2dcd0;color:var(--accent)}

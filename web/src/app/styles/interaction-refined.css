@@ -16,44 +16,47 @@
 }
 .ed-tour-hero .ed-tour-title { min-width: 0; }
 .ed-tour-hero .ed-tour-title h1 { overflow-wrap: normal; text-wrap: balance; }
-/* Reserve space for hover highlights; never change the geometry on hover. */
-.header .navlinks a, .footerlinks a { border-radius: 2px; }
-.header .navlinks a { padding-inline: 3px; }
-.header .navlinks a::after { background: var(--interaction); }
-/* Only a real hover-capable pointer receives persistent hover styling. */
-@media (hover: hover) and (pointer: fine) {
-  .header .navlinks a:hover:where(:root:not([data-input="touch"]) *) {
-    color: var(--interaction) !important;
-  }
-  html[data-theme='dark'] .header .navlinks a:hover:where(:root:not([data-input="touch"]) *),
-  .footerlinks a:hover:where(:root:not([data-input="touch"]) *) {
-    background-color: var(--interaction); color: var(--interaction-ink) !important;
-    box-shadow: 4px 0 var(--interaction), -4px 0 var(--interaction);
-  }
-  .header .mobile-menu-panel a:hover:where(:root:not([data-input="touch"]) *),
-  :is(.ed-service-index, .salon-end, .v4-gallery-controls, .gallerybar) a:hover:where(:root:not([data-input="touch"]) *),
-  .ed-review-form summary:hover:where(:root:not([data-input="touch"]) *) {
-    background-color: var(--interaction) !important; color: var(--interaction-ink) !important;
-  }
-  :is(.header .mobile-menu-panel,.ed-service-index) a:hover:where(:root:not([data-input="touch"]) *) span {
-    color: var(--interaction-ink) !important;
-  }
-  :is(.button,.circle-link,.theme-toggle,.mobile-menu-trigger,.arrows button,.gallery-controls button,.v4-arrows button,.v4-lightbox button,.salon-viewer button,.ed-viewer button,.review-deck-side-controls button,.review-carousel-nav button,.public-review-nav button,.v4-entry-bottom a,.ve-pencil,.ve-section-tools button,.ve-x,.owner-side button,.owner-side a,.owner-card button,.ve-template-list button):hover:where(:root:not([data-input="touch"]) *):not(:disabled) {
-    background-color: var(--interaction) !important; color: var(--interaction-ink) !important; border-color: var(--interaction) !important;
-  }
-  :is(.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a):hover:where(:root:not([data-input="touch"]) *) {
-    background-color: var(--interaction) !important; color: var(--interaction-ink) !important; border-color: var(--interaction) !important;
-  }
-  :is(.salon-art:hover,.ed-art-wall button:hover,.v4-frame:hover):where(:root:not([data-input="touch"]) *) :is(.salon-expand,.v4-frame-expand,span) {
-    background-color: var(--interaction); color: var(--interaction-ink);
-  }
-  .review-carousel .review-card-grid blockquote:hover:where(:root:not([data-input="touch"]) *) { border-color: var(--interaction); }
-  .ve-block-edit :is([data-ve-text],img[data-ve-image]):hover:where(:root:not([data-input="touch"]) *) { outline-color: var(--interaction); }
+/* Editorial interaction system: a fine underline, never a filled hover box.
+   Resting backgrounds, text colours, borders and card geometry remain intact. */
+:root { --hover-line: #550a19; }
+/* The existing nav underline is reused, rather than drawing a second line. */
+.header .navlinks a::after { background: var(--hover-line); }
+/* Other text actions get a separate line inside their existing bounds. */
+:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select) {
+  position: relative;
 }
-/* Touch receives a momentary press cue only; no simulated sticky hover. */
+:is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 2px;
+  height: 1px;
+  background: var(--hover-line);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform .32s cubic-bezier(.22,.61,.36,1);
+  pointer-events: none;
+}
+/* Inset the underline on boxed CTAs; their original surface never changes. */
+:is(.header,.footer,#main-content) :is(.button,.v13-contact-ending>div .v4-link,.v4-room-select)::after { left: 14px; right: 14px; bottom: 8px; }
+/* Dark/photo-backed surfaces need a readable line, especially on a maroon CTA. */
+html[data-theme='dark'] { --hover-line: #d8c8ad; }
+:is(.footer,.v4-entry-glass,.v4-story-glass,.v4-tour-glass,.v4-walk,.ed-end,.ed-glass,.ed-tour-hero,.v4-rooms,.tour,.tour-overlay,.v6-interlude) { --hover-line: #d8c8ad; }
+:is(.button.dark,.v13-contact-ending>div .v4-link) { --hover-line: #d8c8ad; }
+@media (hover: hover) and (pointer: fine) {
+  .header .navlinks a:hover:where(:root:not([data-input="touch"]) *)::after,
+  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select):hover:where(:root:not([data-input="touch"]) *):not(:disabled)::after {
+    transform: scaleX(1); transform-origin: left;
+  }
+}
+/* Keyboard focus remains visible; no filled hover effect is used for focus. */
+:is(a,button,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* No hover/press visual state for touch. Real click handlers remain untouched. */
 @media (hover: none), (pointer: coarse) {
-  :is(.header,.footer,#main-content) :is(a,button,summary):active:not(:disabled) { opacity: .82; }
+  .header .navlinks a::after,
+  :is(.header,.footer,#main-content) :is(.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
   .salon-art .salon-expand { opacity: 1; transform: none; }
 }
-/* Preserve keyboard accessibility without forcing pointer hover on touch. */
-:is(a,button,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+:root[data-input='touch'] :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transform: scaleX(0); transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.header,.footer,#main-content) :is(.navlinks a,.button,.ed-link,.ed-discover,.v4-link,.textlink,.glass-link,.v4-entry-glass>a,.v4-room-copy a,.mobile-menu-panel a,.footerlinks a,.ed-service-index a,.ed-review-form summary,.mobile-menu-trigger,.v4-room-select)::after { transition: none; }
+}
