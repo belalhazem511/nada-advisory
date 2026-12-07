@@ -1,0 +1,64 @@
+/* V18 — dedicated client-experience section, refined form feedback and mobile navigation. */
+.v13-review-section{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ padding:clamp(76px,9vw,132px) clamp(18px,5vw,72px);
+ background:radial-gradient(ellipse at 50% 42%,#eee9df 0%,#f7f6f2 62%,#f2efe8 100%);
+ border-top:1px solid #dcd6ca;
+ border-bottom:1px solid #dcd6ca;
+}
+.v13-review-section::before,.v13-review-section::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;border:1px solid #b5a78d30;border-radius:50%;
+ width:clamp(300px,42vw,620px);aspect-ratio:1;left:-18%;top:8%;
+}
+.v13-review-section::after{left:auto;right:-23%;top:auto;bottom:-55%;width:clamp(340px,48vw,700px)}
+.v13-review-section .v13-reviews{width:min(100%,1120px);margin-inline:auto;text-align:center}
+.v13-review-section .v13-reviews .public-review-window{background:transparent}
+.v13-review-section .v13-leave-review{display:inline-flex;margin-top:clamp(26px,4vw,48px);padding-bottom:8px;border-bottom:1px solid currentColor;font-size:12px;letter-spacing:.04em;transition:gap .3s ease,color .3s ease}
+.v13-review-section .v13-leave-review:hover{gap:18px;color:var(--accent)}
+.v13-contact-ending{grid-template-columns:1fr;padding-top:clamp(65px,8vw,110px);padding-bottom:clamp(65px,8vw,110px)}
+.v13-contact-ending>div{max-width:760px}
+.v13-contact-ending>div+div{border:0;padding:0}
+.ed-review{padding-block:clamp(70px,9vw,120px)}
+.ed-review>div:first-child{width:100%}
+.ed-review .public-review-window{border-radius:2px}
+.ed-review-form{margin-top:clamp(34px,5vw,64px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ed-review-form summary{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 2px;cursor:pointer;list-style:none;font-family:var(--serif);font-size:clamp(22px,2.4vw,32px)}
+.ed-review-form summary::-webkit-details-marker{display:none}
+.ed-review-form summary span{font:300 28px var(--sans);transition:transform .35s ease}
+.ed-review-form[open] summary span{transform:rotate(45deg)}
+.ed-review-form .form{padding:8px 0 32px;max-width:760px}
+
+/* Form feedback enters softly without shifting the whole form abruptly. */
+.form-feedback{display:flex;align-items:flex-start;gap:12px;min-height:0;max-height:0;overflow:hidden;opacity:0;transform:translateY(8px);padding:0 15px;border:1px solid transparent;border-radius:3px;font-size:13px;line-height:1.6;transition:max-height .4s ease,opacity .35s ease,transform .4s ease,padding .35s ease,margin .35s ease}
+.form-feedback:not(:empty){max-height:180px;opacity:1;transform:translateY(0);padding:14px 15px;margin-top:2px;animation:form-feedback-in .48s cubic-bezier(.2,.75,.2,1) both}
+.form-feedback.is-success{background:#edf2ec;border-color:#d5e0d2;color:#344b3d}
+.form-feedback.is-error{background:#f7eeea;border-color:#e9d5cd;color:#854b3c}
+.feedback-mark{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;font:600 12px var(--sans);background:#ffffffa8}
+.form-feedback.is-success .feedback-mark{color:#355b43}
+.form-feedback.is-error .feedback-mark{color:#a04f3d}
+.form input:focus,.form textarea:focus,.form select:focus{border-color:#8c795d;box-shadow:0 0 0 3px #8c795d16;outline:none;transition:border-color .25s,box-shadow .25s}
+.form input:invalid:not(:placeholder-shown),.form textarea:invalid:not(:placeholder-shown){border-color:#b87967}
+@keyframes form-feedback-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Mobile menu: animated panel with staggered links and a transforming menu mark. */
+.mobile-menu{display:none;position:relative}
+.mobile-menu-trigger{display:inline-flex;align-items:center;gap:10px;padding:10px 0;border:0;background:transparent;color:var(--ink);font-size:12px;cursor:pointer}
+.mobile-menu-icon{position:relative;display:grid;gap:5px;width:18px}
+.mobile-menu-icon i{display:block;width:18px;height:1px;background:currentColor;transition:transform .3s ease}
+.mobile-menu.is-open .mobile-menu-icon i:first-child{transform:translateY(3px) rotate(45deg)}
+.mobile-menu.is-open .mobile-menu-icon i:last-child{transform:translateY(-3px) rotate(-45deg)}
+.mobile-menu-panel{position:absolute;top:calc(100% + 14px);right:-18px;width:min(100vw,390px);padding:12px 24px 22px;background:#faf9f6f7;border:1px solid #d9d6ce;border-right:0;box-shadow:0 22px 50px #20221f18;backdrop-filter:blur(18px);display:grid;gap:0;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-12px) scale(.985);transform-origin:top right;transition:opacity .28s ease,transform .38s cubic-bezier(.2,.75,.2,1),visibility .28s}
+.mobile-menu.is-open .mobile-menu-panel{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1)}
+.mobile-menu-panel a{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1px solid #d9d6ce;font-family:var(--serif);font-size:21px;opacity:0;transform:translateY(8px);transition:opacity .3s ease,transform .35s ease,color .2s}
+.mobile-menu.is-open .mobile-menu-panel a{opacity:1;transform:translateY(0);transition-delay:calc(var(--menu-index)*45ms + 70ms)}
+.mobile-menu-panel a span{font:12px var(--sans);color:var(--accent);transition:transform .25s ease}
+.mobile-menu-panel a:hover{color:var(--accent)}
+.mobile-menu-panel a:hover span{transform:translate(3px,-3px)}
+@media(max-width:700px){.mobile-menu{display:block}.mobile-menu-panel{right:-18px}.v13-review-section{padding:66px 18px}.v13-review-section .review-editorial-deck{margin-top:26px}.ed-review-form summary{padding:18px 0}.form-feedback:not(:empty){font-size:12px}}
+@media(prefers-reduced-motion:reduce){.form-feedback,.form-feedback:not(:empty),.mobile-menu-panel,.mobile-menu-panel a,.mobile-menu-icon i,.ed-review-form summary span{animation:none!important;transition:none!important}.mobile-menu-panel a{opacity:1;transform:none}.mobile-menu-panel{transform:none}}
+.form :user-invalid{border-color:#b87967!important;box-shadow:0 0 0 2px #b8796714}
+.form [aria-invalid="true"]{border-color:#b87967!important;box-shadow:0 0 0 3px #b8796718}
+
+

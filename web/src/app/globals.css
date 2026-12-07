@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "./styles/base.css";
+@import "./styles/motion-direction.css";
+@import "./styles/gallery-v4.css";
+@import "./styles/gallery-refinements.css";
+@import "./styles/lightbox.css";
+@import "./styles/salon-gallery.css";
+@import "./styles/exhibition-rooms.css";
+@import "./styles/owner-workspace.css";
+@import "./styles/testimonials.css";
+@import "./styles/reviews-light.css";
+@import "./styles/reviews-editorial.css";
+@import "./styles/client-experience.css";
+@import "./styles/final-qa.css";
+@import "./styles/reviews-final.css";

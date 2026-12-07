@@ -1,0 +1,5 @@
+import type {Metadata} from 'next';
+import {PageBlocks} from '../../features/editor/components/page-blocks';
+import {sectionCatalog} from '../../lib/section-catalog';
+export const metadata:Metadata={title:'About | Nada Advisory',description:'Learn about the independent art advisory practice in Montreal.'};
+export default function Page(){return <main className="ed ed-about"><PageBlocks page="about" defaults={["about-1","about-2","about-3","about-4","about-5"]} catalog={sectionCatalog()}/></main>}

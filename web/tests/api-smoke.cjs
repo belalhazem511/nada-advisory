@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'); const fs=require('node:fs'); const o
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'nada-test-'));process.env.NADA_DATA_DIR=root;process.env.ADMIN_PASSWORD='Test-only-password-123';process.env.ADMIN_SESSION_SECRET='test-only-secret-not-for-production-123456';delete process.env.SMTP_HOST;delete process.env.NOTIFY_FROM;delete process.env.NOTIFY_TO;let cookie='';
 const load=Module._load;Module._load=function(id,...args){if(id==='next/headers')return {cookies:async()=>({get:()=>cookie?{value:cookie}:undefined})};return load.call(this,id,...args)};
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f);
-const admin=require('../app/api/admin/route.ts'), visual=require('../app/api/visual/route.ts'), submissions=require('../app/api/submissions/route.ts'), media=require('../app/api/visual-media/[name]/route.ts'), art=require('../app/api/art/[id]/route.ts');
+const admin=require('../src/app/api/admin/route.ts'), visual=require('../src/app/api/visual/route.ts'), submissions=require('../src/app/api/submissions/route.ts'), media=require('../src/app/api/visual-media/[name]/route.ts'), art=require('../src/app/api/art/[id]/route.ts');
 const req=(body,origin='http://localhost:3000')=>new Request('http://localhost:3000/api/test',{method:'POST',headers:{origin,host:'localhost:3000','content-type':'application/json'},body:JSON.stringify(body)});
 let count=0;const check=(label,fn)=>Promise.resolve().then(fn).then(()=>{count++;console.log('PASS '+label)});
 (async()=>{try{
@@ -27,5 +27,10 @@ await check('Original photo removal and reset',async()=>{let r=await visual.POST
 await check('Invalid artwork id rejected',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'20'})})).status,404));
 await check('Original artwork redirect',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'1'})})).status,307));
 await check('Tampered session blocked',async()=>{cookie+='x';assert.equal((await admin.GET()).status,401)});
+await check('Section type constants match lib/section-types.json',async()=>{
+const declared=[...fs.readFileSync(path.join(__dirname,'../src/shared/constants/sections.ts'),'utf8').matchAll(/'([a-z-]+-[0-9])'/g)].map(m=>m[1]);
+const stored=JSON.parse(fs.readFileSync(path.join(__dirname,'../lib/section-types.json'),'utf8'));
+assert.deepEqual(declared,stored);
+});
 console.log(`${count} tests passed`);
 }catch(e){console.error(e);process.exitCode=1}finally{fs.rmSync(root,{recursive:true,force:true})}})();
