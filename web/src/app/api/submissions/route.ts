@@ -1,5 +1,5 @@
 import {NextResponse as R} from 'next/server';
-import {change,notify,read,sameOrigin,type Entry} from '../../../lib/store';
+import {change,notify,read,sameOrigin,type Entry} from '../../../../lib/store';
 import {randomUUID} from 'node:crypto';
 export const runtime='nodejs';
 const limits=new Map<string,{n:number;t:number}>();

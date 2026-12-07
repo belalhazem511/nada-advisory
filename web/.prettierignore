@@ -12,7 +12,7 @@ lib/copy-fields.json
 lib/section-types.json
 
 # Backend is out of scope in this phase; keep it byte-identical.
-app/api/
+src/app/api/
 lib/store.ts
 lib/store-common.ts
 lib/store-json.ts

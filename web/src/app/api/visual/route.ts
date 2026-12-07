@@ -1,6 +1,6 @@
 import {NextResponse as R} from 'next/server';
-import {authorized,sameOrigin,change,dataRoot,type Store} from '../../../lib/store';
-import types from '../../../lib/section-types.json';
+import {authorized,sameOrigin,change,dataRoot,type Store} from '../../../../lib/store';
+import types from '../../../../lib/section-types.json';
 import {randomUUID} from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Cormorant_Garamond, Inter } from "next/font/google";
-import {read,authorized} from '../lib/store';
+import {read,authorized} from '../../lib/store';
 import {ContentProvider} from "../components/content";
 import {VisualToolbar} from '../components/visual-editor';
 import MotionDirector from "../components/motion";
