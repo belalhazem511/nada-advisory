@@ -1,6 +1,6 @@
 // reviews-contact section. JSX moved verbatim from lib/section-catalog.tsx.
 import Link from 'next/link';
-import Testimonials,{ReviewWindow} from '@/components/testimonials';
+import Testimonials,{ReviewWindow} from '@/features/reviews/components/testimonials';
 import {Copy} from '@/shared/components/copy';
 
 export function homeReviewsContact(){return <><section className="v13-review-section"><div className="v13-reviews"><ReviewWindow><span className="eyebrow"><Copy id="app/page:26">{"06 / CLIENT EXPERIENCES"}</Copy></span><h2><Copy id="app/page:27">{"Every encounter"}</Copy><br/><em><Copy id="app.page.extra.19">{"has a story."}</Copy></em></h2><p><Copy id="app/page:28">{"Share your experience with Nada Advisory."}</Copy></p><Testimonials/></ReviewWindow><Link className="v4-link v13-leave-review" href="/private-gallery-tours#testimonials"><Copy id="app/page:29">{"Leave a review ↗"}</Copy></Link></div></section><section className="v4-ending v13-ending v13-contact-ending"><div><span className="eyebrow"><Copy id="app.page.extra.20">{"07 / CONTACT"}</Copy></span><h2><Copy id="app.page.extra.21">{"Let's talk"}</Copy><br/><em><Copy id="app.page.extra.22">{"about art."}</Copy></em></h2><Link className="v4-link" href="/contact"><Copy id="app/page:30">{"Start a conversation ↗"}</Copy></Link></div></section></>}

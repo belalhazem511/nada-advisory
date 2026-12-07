@@ -1,6 +1,6 @@
 // artwork-walk section. JSX moved verbatim from lib/section-catalog.tsx.
 import Link from 'next/link';
-import {ArtworkWalk} from '@/components/gallery-photos';
+import {ArtworkWalk} from '@/features/gallery/components/gallery-photos';
 import {Copy} from '@/shared/components/copy';
 import {art} from '@/shared/utils/artwork';
 
