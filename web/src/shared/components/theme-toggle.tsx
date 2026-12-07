@@ -3,19 +3,12 @@ import { useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
 
-function getSystemTheme(): Theme {
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
-}
-
-function applyTheme(theme: Theme) {
+function applyTheme(theme: Theme, remember = true) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
   try {
-    localStorage.setItem('nada-theme', theme);
+    if (remember) localStorage.setItem('nada-theme-choice', theme);
   } catch {}
 }
 
@@ -26,13 +19,13 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
   useEffect(() => {
     const saved = (() => {
       try {
-        return localStorage.getItem('nada-theme') as Theme | null;
+        return localStorage.getItem('nada-theme-choice') as Theme | null;
       } catch {
         return null;
       }
     })();
-    const next = saved === 'light' || saved === 'dark' ? saved : getSystemTheme();
-    applyTheme(next);
+    const next = saved === 'dark' ? 'dark' : 'light';
+    applyTheme(next, false);
     setTheme(next);
     setMounted(true);
   }, []);

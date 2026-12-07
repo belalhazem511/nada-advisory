@@ -1,6 +1,6 @@
-/* Rich wine accents, brighter rose ink on dark surfaces. Original brand base retained. */
-:root{--brand-base:#2e0000;--brand-maroon:#550a19;--accent:#550a19;--accent-soft:#8d3445;--accent-on-dark:#edb2bf}
-html[data-theme='dark']{--accent:#edb2bf;--accent-soft:#edb2bf}
+/* Rich wine accents, warm beige ink on dark surfaces. Original brand base retained. */
+:root{--brand-base:#2e0000;--brand-maroon:#550a19;--accent:#550a19;--accent-soft:#8d3445;--accent-on-dark:#d8c8ad}
+html[data-theme='dark']{--accent:#d8c8ad;--accent-soft:#d8c8ad}
 /* A single underline, with no font-weight or geometry changes on hover. */
 .header .navlinks a{position:relative;display:inline-flex;align-items:center;min-height:38px;text-decoration:none;transition:color .24s ease}
 .header .navlinks a::after{bottom:4px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .32s cubic-bezier(.22,.61,.36,1)}
@@ -13,7 +13,7 @@ html[data-theme='dark'] .theme-toggle:hover{border-color:var(--accent)}
 html[data-theme='dark'] .header .nav-actions>.button:hover{background:var(--brand-maroon);border-color:var(--accent);color:#fffaf5}
 html:not([data-theme='dark']) .ed :is(.ed-kicker,.ed-service-index a span,.ed-interests p span,.ed-contact-location span),html:not([data-theme='dark']) .review-editorial-deck :is(.review-quote,.review-card-kicker,cite){color:var(--accent)}
 html[data-theme='dark'] :is(.ed-kicker,.eyebrow,.salon-kicker,.review-editorial-deck .review-quote){color:var(--accent)}
-.v13-contact-ending>div .v4-link:hover{background:#73152a;border-color:#73152a;color:#fffaf5}
+.v13-contact-ending>div .v4-link:hover{background:#550a19;border-color:#550a19;color:#fffaf5}
 /* Permanent dark/photo-backed rooms keep legible accents in both themes. */
 .ed-end .eyebrow,.v4-walk .eyebrow,.v6-interlude .eyebrow,.v4-story-glass .eyebrow,.v4-tour-glass .eyebrow,.ed-tour-hero .eyebrow,.ed-immersive .eyebrow{color:var(--accent-on-dark)}
 /* One-shot reveals without competing clip-paths or hiding already-visible content. */
@@ -46,3 +46,29 @@ html[data-theme='dark'] :is(.ed-kicker,.eyebrow,.salon-kicker,.review-editorial-
   .v4-rooms article,.v4-rooms article>img,.v4-room-copy,.room-active .v4-room-copy,.header .navlinks a::after,.header .mobile-menu-panel a{transition:none!important}
 }
 .ve-block-edit .v4-room-copy{transition:none!important}
+
+/* Tour entrance: the photo and frosted glass are stable from first paint.
+   Only the foreground title and copy fade in, avoiding backdrop-filter flicker. */
+.ed-tour-hero{background:#202622}
+.ed-tour-hero>img{animation:none;transform:none}
+.ed-tour-hero .ed-glass{animation:none;transform:none;opacity:1}
+.ed-tour-hero .ed-tour-title,.ed-tour-hero .ed-glass>*{opacity:1;transform:none}
+@media(prefers-reduced-motion:no-preference){
+  .ed-tour-hero .ed-tour-title{animation:tour-title-arrival .72s cubic-bezier(.22,.61,.36,1) both}
+  .ed-tour-hero .ed-glass>*{animation:tour-copy-arrival .65s ease-out .09s both}
+  @keyframes tour-title-arrival{from{opacity:.65;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes tour-copy-arrival{from{opacity:.65}to{opacity:1}}
+}
+.ve-block-edit .ed-tour-hero :is(.ed-tour-title,.ed-glass>*){animation:none!important;opacity:1;transform:none}
+
+/* Beige is the dark-room accent; Rich Maroon is the interaction colour in both modes. */
+html[data-theme='dark']{--accent:#d8c8ad;--accent-soft:#e8ddca;--accent-on-dark:#d8c8ad}
+html[data-theme='dark'] .theme-toggle-thumb{background:var(--accent)}
+html[data-theme] :is(.header,.footer,#main-content) :is(.button,.circle-link,.v4-arrows button,.arrows button,.gallery-controls button,.v4-lightbox-bar button,.salon-viewer button,.ed-viewer button,.review-deck-side-controls button,.public-review-nav button):is(:hover,:focus-visible):not(:disabled){background:var(--brand-maroon);border-color:var(--brand-maroon);color:#fffaf5}
+html[data-theme] #main-content .review-carousel-nav button:is(:hover,:focus-visible):not(:disabled){background:var(--brand-maroon)!important;border-color:var(--brand-maroon)!important;color:#fffaf5!important}
+/* Underlined editorial CTAs keep their layout and gain the same maroon hover. */
+#main-content :is(.ed-link,.ed-discover,.v4-link,.textlink,.v4-entry-glass>a,.v4-room-copy a){transition:background-color .25s ease,color .25s ease,border-color .25s ease;gap:30px}
+html[data-theme] #main-content :is(.ed-link,.ed-discover,.v4-link,.textlink,.v4-entry-glass>a,.v4-room-copy a):is(:hover,:focus-visible){background-color:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon);gap:30px;box-shadow:5px 0 var(--brand-maroon),-5px 0 var(--brand-maroon)}
+html[data-theme] #main-content .v13-contact-ending>div .v4-link:is(:hover,:focus-visible){background:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon);transform:none;box-shadow:none}
+html[data-theme='dark'] .header .nav-actions>.button:hover,html[data-theme='dark'] .review-editorial-deck .review-deck-side-controls button:hover:not(:disabled){border-color:var(--brand-maroon)}
+@media(prefers-reduced-motion:reduce){#main-content :is(.ed-link,.ed-discover,.v4-link,.textlink,.v4-entry-glass>a,.v4-room-copy a){transition:none!important}}
