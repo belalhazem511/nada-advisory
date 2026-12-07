@@ -220,7 +220,7 @@ html[data-theme='dark'] .brand-logo .brand-logo-dark,.brand-logo-on-dark .brand-
 .header .nav-actions>.button{white-space:nowrap;padding-inline:16px;gap:12px}
 .header .navlinks a,.ed-link,.ed-discover,.v4-link,.textlink{transition:color .25s,border-color .25s,background-color .25s}
 html:not([data-theme='dark']) .header .navlinks a:hover,html:not([data-theme='dark']) .header .mobile-menu-panel a:hover,html:not([data-theme='dark']) .ed-service-index a:hover,html:not([data-theme='dark']) .ed-link:hover,html:not([data-theme='dark']) .ed-discover:hover,html:not([data-theme='dark']) .textlink:hover{color:var(--brand-maroon)}
-.header .navlinks a:hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+
 .header .button:hover,.button.dark,.button.dark:hover,.v13-contact-ending>div .v4-link,.review-editorial-deck .review-deck-side-controls button:hover:not(:disabled){background:var(--brand-maroon);color:#fffaf5;border-color:var(--brand-maroon)}
 .header .button:hover,.theme-toggle:hover{border-color:var(--accent)}
 .theme-toggle{border-radius:99px;padding:5px!important;min-height:36px;box-shadow:none!important}

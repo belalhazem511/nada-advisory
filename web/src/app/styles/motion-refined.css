@@ -1,0 +1,48 @@
+/* Rich wine accents, brighter rose ink on dark surfaces. Original brand base retained. */
+:root{--brand-base:#2e0000;--brand-maroon:#550a19;--accent:#550a19;--accent-soft:#8d3445;--accent-on-dark:#edb2bf}
+html[data-theme='dark']{--accent:#edb2bf;--accent-soft:#edb2bf}
+/* A single underline, with no font-weight or geometry changes on hover. */
+.header .navlinks a{position:relative;display:inline-flex;align-items:center;min-height:38px;text-decoration:none;transition:color .24s ease}
+.header .navlinks a::after{bottom:4px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+.header .navlinks a:is(:hover,:focus-visible)::after{transform:scaleX(1);transform-origin:left}
+.header .navlinks a:is(:hover,:focus-visible),.header .mobile-menu-panel a:is(:hover,:focus-visible){color:var(--accent)}
+.header .mobile-menu-panel a{padding-inline:10px;transition:opacity .3s ease,transform .35s ease,color .24s ease,background-color .24s ease}
+.header .mobile-menu-panel a:is(:hover,:focus-visible){background-color:color-mix(in srgb,var(--accent) 7%,transparent)}
+.header .nav-actions>.button:hover,.theme-toggle:hover{border-color:var(--brand-maroon)}
+html[data-theme='dark'] .theme-toggle:hover{border-color:var(--accent)}
+html[data-theme='dark'] .header .nav-actions>.button:hover{background:var(--brand-maroon);border-color:var(--accent);color:#fffaf5}
+html:not([data-theme='dark']) .ed :is(.ed-kicker,.ed-service-index a span,.ed-interests p span,.ed-contact-location span),html:not([data-theme='dark']) .review-editorial-deck :is(.review-quote,.review-card-kicker,cite){color:var(--accent)}
+html[data-theme='dark'] :is(.ed-kicker,.eyebrow,.salon-kicker,.review-editorial-deck .review-quote){color:var(--accent)}
+.v13-contact-ending>div .v4-link:hover{background:#73152a;border-color:#73152a;color:#fffaf5}
+/* Permanent dark/photo-backed rooms keep legible accents in both themes. */
+.ed-end .eyebrow,.v4-walk .eyebrow,.v6-interlude .eyebrow,.v4-story-glass .eyebrow,.v4-tour-glass .eyebrow,.ed-tour-hero .eyebrow,.ed-immersive .eyebrow{color:var(--accent-on-dark)}
+/* One-shot reveals without competing clip-paths or hiding already-visible content. */
+.motion-ready[data-reveal],.motion-ready.detail-list article,.motion-ready.subhero,.motion-ready.contact-panel,.ed .motion-ready[data-reveal]{opacity:0;transform:translateY(14px);clip-path:none;transition:opacity .58s ease,transform .7s cubic-bezier(.22,.61,.36,1)}
+.motion-ready.revealed[data-reveal],.motion-ready.revealed,.ed .motion-ready.revealed[data-reveal],.motion-ready:focus-within{opacity:1;transform:none;clip-path:none}
+/* No scroll-linked transforms on large image layers: stable framing during scroll. */
+[data-parallax]{--shift:0px}
+/* Advisory: animate the column widths, not the content's intrinsic size. */
+.v4-rooms{height:clamp(520px,42vw,610px);min-height:0;align-items:stretch}
+.v4-rooms article{flex:1 1 0%;min-width:0;min-height:0;transition:flex-grow .65s cubic-bezier(.22,.61,.36,1);overflow:hidden;isolation:isolate}
+.v4-rooms article.room-active{flex-grow:2.6}
+.v4-rooms article>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1);transition:transform .8s cubic-bezier(.22,.61,.36,1);backface-visibility:hidden}
+.v4-rooms article.room-active>img{transform:scale(1.035)}
+.v4-room-select{position:relative;flex:0 0 auto;z-index:1;min-width:0}
+.v4-room-select h3{font-size:clamp(22px,2.65vw,44px);overflow-wrap:normal;text-wrap:balance}
+.v4-room-copy,.room-active .v4-room-copy{display:grid;grid-template-rows:0fr;max-height:none;min-height:0;opacity:0;overflow:hidden;padding:0 25px;visibility:hidden;transition:grid-template-rows .45s cubic-bezier(.22,.61,.36,1),opacity .16s ease,visibility 0s .45s}
+.v4-room-copy-inner{min-height:0;overflow:hidden}
+.v4-room-copy-inner p{margin-bottom:14px}
+.v4-room-copy-inner a{margin-bottom:25px}
+.room-active .v4-room-copy{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .45s cubic-bezier(.22,.61,.36,1) .12s,opacity .3s ease .35s,visibility 0s}
+@media(max-width:900px){
+  .v4-rooms{height:auto;min-height:0;flex-direction:column}
+  .v4-rooms article,.v4-rooms article.room-active{flex:none!important;height:150px;min-height:0;transition:height .58s cubic-bezier(.22,.61,.36,1)}
+  .v4-rooms article.room-active{height:clamp(420px,60vw,500px)}
+  .v4-room-select h3{font-size:clamp(25px,5vw,42px)}
+}
+@media(max-width:480px){.v4-room-select{padding:20px}.v4-room-copy,.room-active .v4-room-copy{padding-inline:20px}.v4-rooms article.room-active{height:450px}}
+@media(prefers-reduced-motion:reduce){
+  .motion-ready,.ed .motion-ready[data-reveal]{opacity:1!important;transform:none!important;clip-path:none!important}
+  .v4-rooms article,.v4-rooms article>img,.v4-room-copy,.room-active .v4-room-copy,.header .navlinks a::after,.header .mobile-menu-panel a{transition:none!important}
+}
+.ve-block-edit .v4-room-copy{transition:none!important}
