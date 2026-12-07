@@ -1,0 +1,25 @@
+# Prettier is applied per file, never repo-wide: JSX whitespace ({" "}) and the
+# single-line section markup are load-bearing for the rendered output.
+node_modules/
+.next/
+public/
+package-lock.json
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# Data files: reformatting changes nothing visually but churns diffs.
+lib/copy-fields.json
+lib/section-types.json
+
+# Backend is out of scope in this phase; keep it byte-identical.
+app/api/
+lib/store.ts
+lib/store-common.ts
+lib/store-json.ts
+lib/store-sql.ts
+lib/db/
+lib/media.mjs
+lib/media.d.mts
+lib/email-template.ts
+scripts/
+tests/
