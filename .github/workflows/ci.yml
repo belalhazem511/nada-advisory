@@ -24,7 +24,7 @@ jobs:
     env:
       ADMIN_PASSWORD: ci-only-password-12345
       ADMIN_SESSION_SECRET: ci-only-session-secret-0123456789abcdef
-      NADA_DATA_DIR: ${{ runner.temp }}/nada-data
+      NADA_DATA_DIR: /tmp/nada-data
       STORE_DRIVER: json
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
