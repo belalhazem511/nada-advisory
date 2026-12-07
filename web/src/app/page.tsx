@@ -1,4 +1,3 @@
-import type {Metadata} from 'next';
 import {PageBlocks} from '../features/editor/components/page-blocks';
 import {sectionCatalog} from '../lib/section-catalog';
 
