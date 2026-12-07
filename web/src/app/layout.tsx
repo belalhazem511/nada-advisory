@@ -7,14 +7,15 @@ import {VisualToolbar} from '../features/editor/components/visual-toolbar';
 import MotionDirector from "@/shared/components/motion-director";
 import { Header } from "@/shared/components/header";
 import { Footer } from "@/shared/components/footer";
+import { SITE_URL } from "@/config/env.public";
 
 const serif = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500", "600"], style: ["normal", "italic"], display: "swap", variable: "--font-serif" });
 const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-sans" });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://nadaadvisory.com";
+
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Nada Advisory | Contemporary Art Advisory",
     template: "%s | Nada Advisory",

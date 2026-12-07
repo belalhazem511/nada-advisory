@@ -1,3 +1,5 @@
+import type {ReactNode} from 'react';
+import type {SectionType} from '@/shared/constants/sections';
 import {homeEntrance} from '@/features/home/sections/entrance';
 import {homeCuratedGallery} from '@/features/home/sections/curated-gallery';
 import {homeAboutGlass} from '@/features/home/sections/about-glass';
@@ -25,7 +27,7 @@ import {toursBookingForm} from '@/features/private-gallery-tours/sections/bookin
 import {toursTestimonials} from '@/features/private-gallery-tours/sections/testimonials';
 import {toursClosing} from '@/features/private-gallery-tours/sections/closing';
 import {contactForm} from '@/features/contact/sections/contact-form';
-export function sectionCatalog(){return [{type:"home-1",label:"Entrance",node:homeEntrance()},
+export function sectionCatalog():{type:SectionType;label:string;node:ReactNode}[]{return [{type:"home-1",label:"Entrance",node:homeEntrance()},
 {type:"home-2",label:"Curated gallery",node:homeCuratedGallery()},
 {type:"home-3",label:"About glass",node:homeAboutGlass()},
 {type:"home-4",label:"Art wall",node:homeArtWall()},

@@ -27,5 +27,10 @@ await check('Original photo removal and reset',async()=>{let r=await visual.POST
 await check('Invalid artwork id rejected',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'20'})})).status,404));
 await check('Original artwork redirect',async()=>assert.equal((await art.GET(req({}),{params:Promise.resolve({id:'1'})})).status,307));
 await check('Tampered session blocked',async()=>{cookie+='x';assert.equal((await admin.GET()).status,401)});
+await check('Section type constants match lib/section-types.json',async()=>{
+const declared=[...fs.readFileSync(path.join(__dirname,'../src/shared/constants/sections.ts'),'utf8').matchAll(/'([a-z-]+-[0-9])'/g)].map(m=>m[1]);
+const stored=JSON.parse(fs.readFileSync(path.join(__dirname,'../lib/section-types.json'),'utf8'));
+assert.deepEqual(declared,stored);
+});
 console.log(`${count} tests passed`);
 }catch(e){console.error(e);process.exitCode=1}finally{fs.rmSync(root,{recursive:true,force:true})}})();
