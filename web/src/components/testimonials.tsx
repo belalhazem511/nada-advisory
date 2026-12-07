@@ -1,8 +1,10 @@
 'use client';
 import {useEffect,useState,createContext,useContext,type ReactNode} from 'react';
-type Review={id:string;name:string;message:string};
+import {listPublishedReviews} from '@/services/submissions';
+import type {ReviewDto} from '@/shared/types/api';
+type Review=ReviewDto;
 const Reviews=createContext<Review[]>([]);
-export function ReviewWindow({children}:{children:ReactNode}){const [rows,setRows]=useState<Review[]>([]);useEffect(()=>{let live=true;fetch('/api/submissions',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(v=>{if(live&&Array.isArray(v))setRows(v)}).catch(()=>{});return()=>{live=false}},[]);if(!rows.length)return null;return <Reviews.Provider value={rows}><div className="public-review-window">{children}</div></Reviews.Provider>}
+export function ReviewWindow({children}:{children:ReactNode}){const [rows,setRows]=useState<Review[]>([]);useEffect(()=>{let live=true;listPublishedReviews().then(v=>{if(live)setRows(v)}).catch(()=>{});return()=>{live=false}},[]);if(!rows.length)return null;return <Reviews.Provider value={rows}><div className="public-review-window">{children}</div></Reviews.Provider>}
 // Only the presentation changes; approved reviews still come from ReviewWindow.
 function ReviewCard({review,position,leaving=false}:{review:Review;position:number;leaving?:boolean}){
  return <blockquote className={`review-paper ${leaving?'review-paper-out':'review-paper-current'}`} aria-hidden={leaving||undefined}>

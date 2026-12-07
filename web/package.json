@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "format": "prettier --write",
     "test": "node tests/api-smoke.cjs",
+    "test:behavior": "node tests/behavior.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:import": "node scripts/db-import.mjs",
     "db:gc": "node scripts/media-gc.mjs"

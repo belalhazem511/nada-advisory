@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {Copy} from '@/shared/components/copy';
+import {createSubmission} from '@/services/submissions';
 
 type Feedback={type:'success'|'error';message:string}|null;
 export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
@@ -20,9 +21,7 @@ export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
   const data=Object.fromEntries(new FormData(form));
   setBusy(true);setFeedback(null);
   try{
-   const res=await fetch('/api/submissions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,kind,consent:data.consent==='on'})});
-   const result=await res.json();
-   if(!res.ok)throw Error(result.error||'We could not send your request. Please try again.');
+   await createSubmission({...data,kind,consent:data.consent==='on'},'We could not send your request. Please try again.');
    form.reset();
    setFeedback({type:'success',message:review?'Thank you for sharing your experience. Your review is now awaiting approval.':'Thank you. Your message has been received, and we will be in touch soon.'});
   }catch(e){setFeedback({type:'error',message:e instanceof Error?e.message:'Something went wrong. Please try again in a moment.'})}
