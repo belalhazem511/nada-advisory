@@ -1,4 +1,4 @@
-/* Home editorial merge, invitation, and reference-inspired 3D artwork stack. */
+/* Home editorial merge, invitation, and cinematic art film. */
 #art-perspectives,#perspectives-details{scroll-margin-top:110px}
 .v4 .ve-block.ed .ed-hero{min-height:0;padding-block:clamp(64px,9vw,120px);color:var(--ink)}
 .v4 .ve-block.ed .ed-hero h2{font-size:clamp(48px,6.8vw,98px)}
@@ -30,26 +30,48 @@ html[data-theme="dark"] .header .theme-toggle .moon{color:#202622}
 @media(hover:hover) and (pointer:fine){.header .theme-toggle:hover:where(:root:not([data-input="touch"]) *){background:transparent!important;color:var(--ink)!important;border-color:#550a19!important}}
 @media(max-width:700px){.header .theme-toggle{--switch-w:60px;--switch-h:30px;min-height:38px}.header .theme-toggle svg{width:14px;height:14px}}
 
-/* A three-card deck opens sideways in perspective; individual cards rise.
-   Stable stage geometry means no layout shift or reflow while hovering. */
-.discovery-section{overflow:hidden}
-.discovery-gallery{max-width:1150px;margin:0 auto;padding:0 16px 25px;color:#f7f6f2}
-.discovery-stage{--card-w:clamp(210px,29vw,360px);--card-h:calc(var(--card-w)*.80);position:relative;isolation:isolate;perspective:1200px;height:calc(var(--card-h) + 145px);margin:0 auto;width:min(100%,calc(var(--card-w)*2.5));touch-action:pan-y}
-.discovery-card{position:absolute;margin:0;left:50%;top:50%;width:var(--card-w);height:var(--card-h);z-index:var(--stack-z);transform:translate(-50%,-50%) translateY(calc(var(--i)*-13px)) scale(calc(1 - var(--i)*.07));transform-origin:center;transition:transform .78s cubic-bezier(.22,.8,.22,1);backface-visibility:hidden}
-.discovery-card>button{position:relative;display:block;width:100%;height:100%;border:0;border-radius:9px;padding:0;background:transparent;color:#fff;overflow:visible;cursor:pointer;box-shadow:0 18px 45px #0005;touch-action:manipulation}
-.discovery-card img{height:100%;width:100%;border-radius:9px;object-fit:contain;background:#f2eee6;pointer-events:none}
-.discovery-stage.is-expanded .discovery-card{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.62)) translateY(calc(var(--offset)*-6px)) rotateY(-23deg) scale(.93)}
-.discovery-stage.is-expanded .discovery-card.is-selected{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.62)) translateY(-48px) rotateY(-23deg) scale(.98);z-index:5}
-.discovery-card-label{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,8px);padding:5px 11px;border-radius:99px;background:#f7f6f2;color:#252521;white-space:nowrap;font-size:9px;letter-spacing:.09em;opacity:0;pointer-events:none;transition:opacity .25s,transform .35s}
-.discovery-stage.is-expanded .is-selected .discovery-card-label{opacity:1;transform:translate(-50%,0)}
-.discovery-controls{display:flex;align-items:center;justify-content:center;gap:24px;font-size:11px;letter-spacing:.14em}
-.discovery-controls button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #d8c8ad6b;border-radius:50%;background:transparent;color:#f7f6f2;font-size:19px;transition:background-color .25s,border-color .25s}
-.discovery-controls button:disabled{opacity:.35;cursor:default}
-@media(hover:hover) and (pointer:fine){.discovery-controls button:hover:where(:root:not([data-input="touch"]) *):not(:disabled){background:#550a19;border-color:#550a19}}
+/* Art Film: shared editor layout, and a continuous cinematic montage. */
+.discovery-section{overflow:clip}
 .discovery-edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:18px;padding:30px max(24px,6vw);color:#f7f6f2}
 .discovery-edit-grid figure{margin:0;min-width:0}.discovery-edit-grid img{height:200px;object-fit:contain;background:#f2eee6}.discovery-edit-grid figcaption{font-size:10px;letter-spacing:.09em;margin-top:12px}
-@media(max-width:700px){.discovery-stage{--card-w:clamp(140px,55vw,245px);height:calc(var(--card-h) + 118px);width:100%;perspective:850px}.discovery-stage.is-expanded .discovery-card{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.38)) rotateY(-18deg) scale(.86)}.discovery-stage.is-expanded .discovery-card.is-selected{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.38)) translateY(-33px) rotateY(-18deg) scale(.90)}.discovery-card-label{font-size:8px}}
-@media(prefers-reduced-motion:reduce){.discovery-card,.discovery-card-label,.header .theme-toggle .theme-toggle-thumb{transition:none!important}.discovery-stage.is-expanded .discovery-card{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.42)) scale(.86)}.discovery-stage.is-expanded .discovery-card.is-selected{transform:translate(-50%,-50%) translateX(calc(var(--offset)*var(--card-w)*.42)) translateY(-18px) scale(.9)}}
+.discovery-section.v4-walk{padding:clamp(55px,7vw,100px) 0 clamp(48px,6vw,82px)}
+.discovery-section .art-film-title{margin-bottom:clamp(24px,3vw,40px)}
+.art-film-stage{min-width:0}
+.art-film-window{overflow:clip;padding-inline:max(24px,6vw)}
+.art-film-strip{display:grid;gap:clamp(14px,2vw,26px)}
+.art-film-scene{display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:5px;height:clamp(300px,43vw,580px);min-width:0}
+.art-film-shot{position:relative;overflow:hidden;margin:0;min-width:0;min-height:0;background:#292d28}
+.art-film-shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;animation:none!important;transition:none!important}
+.art-film-scene .art-film-shot:first-child{grid-row:1 / -1}
+.art-film-scene[data-composition="reverse"]{grid-template-columns:1fr 1.4fr}
+.art-film-scene[data-composition="reverse"] .art-film-shot:first-child{grid-column:2}
+.art-film-scene[data-composition="reverse"] .art-film-shot:nth-child(2){grid-column:1;grid-row:1}
+.art-film-scene[data-composition="reverse"] .art-film-shot:nth-child(3){grid-column:1;grid-row:2}
+.art-film-scene[data-count="2"] .art-film-shot{grid-row:1 / -1}
+.art-film-scene[data-count="2"][data-composition="reverse"] .art-film-shot:nth-child(2){grid-row:1 / -1}
+.art-film-scene[data-count="1"] .art-film-shot:first-child{grid-column:1 / -1}
+@media(min-width:901px) and (min-height:640px) and (prefers-reduced-motion:no-preference){
+  .art-film-runway[data-film-motion]::after{content:"";display:block;height:var(--film-travel,0px);pointer-events:none}
+  .art-film-runway[data-film-motion] .art-film-stage{position:sticky;top:var(--film-top,94px)}
+  .art-film-runway[data-film-motion] .art-film-window{padding:0;overflow:clip}
+  .art-film-runway[data-film-motion] .art-film-strip{position:relative;display:flex;gap:5px;width:max-content;padding-inline:6vw;will-change:transform}
+  .art-film-runway[data-film-motion] .art-film-scene{flex:none;width:min(76vw,1120px);height:clamp(260px,47vh,490px);gap:5px}
+  .art-film-runway[data-film-motion] .art-film-shot img{transform:translate3d(var(--film-pan,0%),0,0) scale(1.05)}
+  .art-film-runway[data-film-motion] .art-film-title h2{font-size:clamp(44px,5vw,76px)}
+}
+@media(max-width:600px){
+  .art-film-window{padding-inline:18px}.art-film-strip{gap:12px}
+  .art-film-scene{height:clamp(245px,78vw,440px);gap:4px;grid-template-columns:1.25fr 1fr}
+  .art-film-scene[data-composition="reverse"]{grid-template-columns:1fr 1.25fr}
+  .discovery-section .art-film-title{margin-bottom:24px}
+}
+@supports(animation-timeline:view()){
+  @media(max-width:900px) and (prefers-reduced-motion:no-preference){
+    .art-film-shot img{animation:art-film-mobile-pan linear both!important;animation-timeline:view()!important;animation-range:entry 0% entry 95%!important}
+    @keyframes art-film-mobile-pan{from{transform:scale(1.06)}to{transform:scale(1)}}
+  }
+}
+@media(prefers-reduced-motion:reduce){.header .theme-toggle .theme-toggle-thumb{transition:none!important}}
 /* Keep the merged editorial text blocks compatible with the public theme. */
 .v4 .ve-block.ed .ed-hero h2 span{display:block}
 .v4 .ve-block.ed .ed-hero h2 i{display:block;font-style:normal}
