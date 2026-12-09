@@ -4,7 +4,6 @@ export const PUBLIC_ROUTES = [
   '/',
   '/about',
   '/services',
-  '/art-perspectives',
   '/private-gallery-tours',
   '/contact',
 ] as const;

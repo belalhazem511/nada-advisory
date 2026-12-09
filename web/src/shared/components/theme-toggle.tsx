@@ -14,6 +14,7 @@ function applyTheme(theme: Theme, remember = true) {
 
 export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [theme, setTheme] = useState<Theme>('light');
+  const [switching,setSwitching]=useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -38,10 +39,15 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
       title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-pressed={theme === 'dark'}
       onClick={() => {
+        if(switching)return;
         const next = theme === 'dark' ? 'light' : 'dark';
-        const doc = document as Document & { startViewTransition?: (update: () => void) => unknown };
+        const doc = document as Document & { startViewTransition?: (update: () => void) => {finished:Promise<unknown>} };
         const update = () => { applyTheme(next); setTheme(next); };
-        if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(update);
+        if (doc.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          setSwitching(true);
+          const transition=doc.startViewTransition(update);
+          void transition.finished.catch(()=>{}).finally(()=>setSwitching(false));
+        }
         else {
           update();
           if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -51,9 +57,9 @@ export default function ThemeToggle({ compact = false }: { compact?: boolean }) 
       }}
     >
       <span className="theme-toggle-track" aria-hidden="true">
-        <span className="theme-toggle-icon sun">☼</span>
         <span className="theme-toggle-thumb" />
-        <span className="theme-toggle-icon moon">◐</span>
+        <span className="theme-toggle-icon sun"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span>
+        <span className="theme-toggle-icon moon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5 9 9 0 1 0 20.5 14.2Z"/></svg></span>
       </span>
       {!compact && <span className="theme-toggle-label">{mounted ? (theme === 'dark' ? 'Dark' : 'Light') : 'Theme'}</span>}
     </button>
