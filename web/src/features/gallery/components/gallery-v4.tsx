@@ -15,13 +15,12 @@ export function GalleryV4(){
  const [active,setActive]=useState(0);
  const [opened,setOpened]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
- const wall=useRef<HTMLDivElement>(null);
  const move=(d:number)=>setActive(i=>works.length?(i+d+works.length)%works.length:0);
  useEffect(()=>{const el=dialog.current;if(!el)return;if(opened&&!el.open)el.showModal();else if(!opened&&el.open)el.close()},[opened]);
- useEffect(()=>{const el=wall.current;if(!el||!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(el.getBoundingClientRect().top<=window.innerHeight+40){el.classList.add('is-arrived');return}const observer=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){el.classList.add('is-arrived');observer.disconnect()}},{threshold:0});el.classList.add('can-reveal');observer.observe(el);return()=>{observer.disconnect();el.classList.remove('can-reveal')}},[]);
+
  return <section className="salon-exhibition" id="exhibition" aria-label="Selected artworks">
  <header className="salon-heading"><div><EditableFlow group="gallery-v4-1"><span className="salon-kicker"><Copy id="components/gallery-v4:1">{"01 / THE EXHIBITION"}</Copy></span><h2><Copy id="components.gallery-v4.extra.1">{"Art, in "}</Copy><em><Copy id="components.gallery-v4.extra.2">{"perspective."}</Copy></em></h2></EditableFlow></div><p><Copy id="components/gallery-v4:2">{"Take a moment to look closer."}</Copy><br/><Copy id="components/gallery-v4:3">{"Discover different ways of seeing."}</Copy></p></header>
- <div className="salon-wall" ref={wall}>
+ <div className="salon-wall">
  {works.map((n,i)=><figure className={'salon-piece salon-piece-'+i} key={n} {...attrs(n)} style={{'--order':i} as React.CSSProperties}><button className="salon-art" aria-label={`View artwork ${i+1}`} onClick={()=>{setActive(i);setOpened(true)}}><EditableImage field="components.gallery-v4.image.3" src={n} alt={`Selected artwork ${i+1}`} sizes="(max-width: 600px) 90vw, (max-width: 1000px) 45vw, 30vw" loading="lazy" draggable={false}/><span className="salon-expand" aria-hidden="true">↗</span></button><figcaption><span><Copy id="components.gallery-v4.extra.4">{"FIG. "}</Copy>{pad(i+1)}</span><span><Copy id="components.gallery-v4.extra.5">{"VIEW WORK ↗"}</Copy></span></figcaption><RemoveGalleryPhoto src={n}/></figure>)}
  <div className="salon-note"><EditableFlow group="gallery-v4-2"><span className="salon-kicker"><Copy id="components/gallery-v4:4">{"A MOMENT WITH ART"}</Copy></span><p><Copy id="components.gallery-v4.extra.6">{"Look"}</Copy><br/><em><Copy id="components.gallery-v4.extra.7">{"closer."}</Copy></em></p><span className="salon-kicker"><Copy id="components/gallery-v4:5">{`A SELECTION OF WORKS / ${pad(works.length)}`}</Copy></span></EditableFlow></div>
  </div>

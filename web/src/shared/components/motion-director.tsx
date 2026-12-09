@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useVisual } from '../context/visual';
+import { startScrollMotion } from '../utils/scroll-motion';
 
 // Progressive enhancement: never hide content that has already reached the viewport.
 export default function MotionDirector() {
@@ -26,50 +27,10 @@ export default function MotionDirector() {
     };
   }, []);
   useEffect(() => {
-    if (editing || !('IntersectionObserver' in window)) return;
-    const preference = matchMedia('(prefers-reduced-motion: reduce)');
-    if (preference.matches) return;
-    const selector = '[data-reveal], .detail-list article, .subhero, .contact-panel';
+    if (editing || !('IntersectionObserver' in window) || !('MutationObserver' in window) || path.startsWith('/admin')) return;
     const root = document.getElementById('main-content');
     if (!root) return;
-    const pending = new Set<HTMLElement>();
-    const reveal = (node: HTMLElement) => {
-      node.classList.add('revealed');
-      observer.unobserve(node);
-      pending.delete(node);
-    };
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) if (entry.isIntersecting) reveal(entry.target as HTMLElement);
-    }, { threshold: 0, rootMargin: '0px 0px -4% 0px' });
-    const prepare = () => {
-      for (const node of root.querySelectorAll<HTMLElement>(selector)) {
-        if (node.classList.contains('revealed') || pending.has(node) || node.parentElement?.closest(selector)) continue;
-        const bounds = node.getBoundingClientRect();
-        if (bounds.top <= window.innerHeight + 40 || bounds.height === 0 || node.contains(document.activeElement)) {
-          node.classList.add('revealed');
-          continue;
-        }
-        node.classList.add('motion-ready');
-        pending.add(node);
-        observer.observe(node);
-      }
-    };
-    const focus = (event: FocusEvent) => {
-      for (const node of pending) if (node.contains(event.target as Node)) reveal(node);
-    };
-    const motionChange = () => {
-      if (preference.matches) for (const node of pending) reveal(node);
-    };
-    prepare();
-    root.addEventListener('focusin', focus);
-    preference.addEventListener('change', motionChange);
-    return () => {
-      observer.disconnect();
-      root.removeEventListener('focusin', focus);
-      preference.removeEventListener('change', motionChange);
-      for (const node of pending) node.classList.remove('motion-ready');
-      pending.clear();
-    };
+    return startScrollMotion(root, matchMedia('(prefers-reduced-motion: reduce)'), document.querySelector<HTMLElement>('footer.footer'));
   }, [path, editing]);
   return null;
 }

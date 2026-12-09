@@ -1,0 +1,14 @@
+/* One observer drives scroll entrances, including editorial sections placed on Home.
+   Keep the original Home opening, 3D architecture, review paging, hover and theme motion independent. */
+#main-content .ed-hero :is(h1 i,h2 i,.ed-hero-copy>p,.ed-hero-art),
+#main-content .ed-contact-layout :is(.ed-contact-copy h1,.ed-form-panel),
+#main-content .subhero h1 {
+  animation:none; opacity:1; clip-path:none; transform:none;
+}
+/* Tours' background and glass remain stationary; the observer animates the text only. */
+#main-content .ed-tour-hero > img { animation:none!important; transform:none; }
+/* A blur surface must not move or fade as a whole; its copy is the moving layer. */
+#main-content .v4-story-glass,#main-content .v4-tour-glass,#main-content .ed-immersive .ed-glass { animation:none; }
+/* Stable editor geometry; public motion is disabled by MotionDirector in edit mode. */
+.ve-block-edit :is(.v4-entry-image,.v4-door,.brand-intro-mark,.ed-hero-art,.ed-contact-copy h1,.ed-form-panel){animation:none!important;opacity:1;transform:none;clip-path:none}
+.ve-block-edit :is(.v4-door,.brand-intro-mark){visibility:hidden!important}
