@@ -1,9 +1,9 @@
 'use client';
-import Link from 'next/link';
+import {NavigationLinks} from './navigation-links';
 import {useEffect,useRef,useState} from 'react';
 import {Copy} from './copy';
 
-export default function MobileMenu({items}:{items:string[][]}){
+export default function MobileMenu(){
  const [open,setOpen]=useState(false);
  const root=useRef<HTMLDivElement>(null);
  const trigger=useRef<HTMLButtonElement>(null);
@@ -21,6 +21,7 @@ export default function MobileMenu({items}:{items:string[][]}){
    }
   };
   const onPointer=(event:PointerEvent)=>{
+   if(event.target instanceof Element&&event.target.closest('.ve-order-control,.ve-pencil,.ve-modal,.ve-toolbar'))return;
    if(root.current&&!root.current.contains(event.target as Node)) closeMenu(false);
   };
   document.addEventListener('keydown',onKey);
@@ -30,10 +31,10 @@ export default function MobileMenu({items}:{items:string[][]}){
  return <div ref={root} className={`mobile-menu ${open?'is-open':''}`}>
   <button ref={trigger} type="button" className="mobile-menu-trigger" aria-expanded={open} aria-controls="mobile-navigation" onClick={()=>open?closeMenu(true):setOpen(true)}>
    <span className="mobile-menu-icon" aria-hidden="true"><i/><i/></span>
-   <Copy id="components.site.extra.2">{open?'Close':'Menu'}</Copy>
+   <Copy id={open?"components.site.close-menu":"components.site.extra.2"}>{open?'Close':'Menu'}</Copy>
   </button>
   <nav id="mobile-navigation" className="mobile-menu-panel" aria-label="Mobile navigation" aria-hidden={!open} inert={!open}>
-   {items.map(([name,path],index)=><Link key={path} href={path} style={{'--menu-index':index} as React.CSSProperties} onClick={()=>closeMenu(true)}><Copy id={`nav.${path}`}>{name}</Copy><span aria-hidden="true">↗</span></Link>)}
+   <NavigationLinks mobile onNavigate={()=>closeMenu(true)}/>
   </nav>
  </div>;
 }
