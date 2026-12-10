@@ -49,8 +49,9 @@ GO
 -- -----------------------------------------------------------------------------
 -- Uploaded image registry.
 --
--- The bytes live on the server's filesystem under MEDIA_ROOT/<Root>/<FileName>;
--- this table holds the identity, URL, and enough metadata to detect drift.
+-- The bytes live as files on the server's persistent disk under
+-- MEDIA_ROOT/media; this table holds only identity, URL and metadata.
+-- (The build only runs one app process with a mounted volume, see SETUP.md.)
 -- Id is the GUID stem of FileName, so the row and the file always agree.
 -- -----------------------------------------------------------------------------
 IF OBJECT_ID(N'${SCHEMA}.MediaFile', N'U') IS NULL

@@ -25,6 +25,11 @@ In `.env.local`, set ADMIN_PASSWORD to your own unique password (12+ characters)
 ## Email
 Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD (or APP_PASSWORD, used for a Gmail app password), NOTIFY_FROM (an address the mailbox may send as; for Gmail it must equal SMTP_USER) and NOTIFY_TO (Nada's confirmed recipient). Without them, submissions are still saved and admin shows Not configured. Retry email from an inbox after configuring. Delivery is not a booking confirmation. Actual email delivery has not been tested.
 
+## Image files and hosting
+Uploaded and replaced images are ordinary files under `MEDIA_ROOT/media` (default `web/.media`). The database stores only the file name, URL, content type, size and hash. `MEDIA_ROOT` must be a persistent, writable folder on the host that runs the app, ideally a mounted volume outside the deployment folder, and it must be backed up. Serve it with `MEDIA_URL_BASE` if a web server handles the files.
+
+Vercel cannot host this. Its functions have a read-only filesystem, and the writable `/tmp` folder belongs to one instance and is lost when that instance stops. Use one Node process on a server or container with a mounted volume.
+
 ## Storage and launch constraints
 Uses a server-side JSON file and local image storage, default `.nada-data` inside web. Use a single Node process with durable writable storage and regular backups. This is not suitable for ephemeral/serverless or multi-instance hosting. Migrate to PostgreSQL/Supabase, managed auth and object storage before scalable production deployment. Public forms have basic in-process rate limiting and a honeypot; production anti-abuse and security review are still required. The admin login uses a configured password and signed HTTP-only cookie. Production uses secure cookies and requires HTTPS. No default password or credentials are included.
 
@@ -39,7 +44,7 @@ Validation: TypeScript passed against locally available dependencies. Production
 3. Use the pencil beside a text or artwork to edit its content, upload a JPEG/PNG/WebP (up to 5 MB), or restore the original image. The site-wide approved brand logo is fixed. Reviews and operational records are still managed in Dashboard.
 4. Each section has an eye toggle, drag handle, keyboard-friendly up/down buttons, and remove button. Hidden sections stay visible (dimmed) while editing so they can be restored; they are not rendered in visitor/preview mode.
 5. Use **Add section** at the end of any page to select one of the existing 27 section templates by name. New instances have independent content and image overrides. Layout changes publish immediately; text/image changes publish when saved. Preview website hides all editor controls. Dashboard opens the original operations dashboard. Sign out returns to the public site.
-6. Data persists in `.nada-data/store.json` and `.nada-data/media` (or `NADA_DATA_DIR`). Back these up. No production database, external image storage or new email credentials are supplied.
+6. Data persists in `.nada-data/store.json` (or `NADA_DATA_DIR`), and images in `MEDIA_ROOT/media`. Back both up. No production database, external image storage or new email credentials are supplied.
 
 ### Validation and known limitations
 

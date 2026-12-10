@@ -21,9 +21,6 @@ function useSqlServer(): boolean {
 
 const useSql = useSqlServer();
 
-/** Base media directory; routes append /media/<GUID file name>. */
-export const dataRoot: string = useSql ? sqlStore.dataRoot : jsonStore.dataRoot;
-
 export async function read(): Promise<Store> {
   return mergePerspectives(await (useSql ? sqlStore.read() : jsonStore.read()));
 }
@@ -31,6 +28,11 @@ export async function read(): Promise<Store> {
 export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
   const merged = (s: Store) => fn(mergePerspectives(s));
   return useSql ? sqlStore.change(merged) : jsonStore.change(merged);
+}
+
+/** Delete image files and registry rows that nothing references any more. */
+export function pruneUnusedMedia(): Promise<string[]> {
+  return useSql ? sqlStore.pruneMedia() : jsonStore.pruneMedia();
 }
 
 export * from './store-common';

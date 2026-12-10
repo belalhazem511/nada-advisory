@@ -20,6 +20,9 @@ import { connect, describeError, hasFlag, resolveSchema } from './lib/db.mjs';
 
 const HELP = `Usage: node scripts/media-gc.mjs [options]
 
+Run it with the same MEDIA_ROOT as the app, or it compares the registry with
+the wrong folder.
+
 Options:
   --apply                 Delete files on disk that no MediaFile row references.
   --delete-missing-rows   Delete MediaFile rows whose file is missing, together with
