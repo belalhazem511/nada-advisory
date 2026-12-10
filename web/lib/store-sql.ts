@@ -19,13 +19,45 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import sql from 'mssql';
 import { getPool, schemaName } from './db/pool';
-import { contentTypeFor, mediaPath, mediaRoot, mediaUrl, MEDIA_NAME } from './media.mjs';
+import { contentTypeFor, deleteMedia, mediaPath, mediaUrl, MEDIA_NAME } from './media.mjs';
 import type { Block, Entry, EntryKind, Store } from './store-common';
 
 const empty = (): Store => ({ entries: [], copy: {}, media: {} });
 
-/** The unchanged routes read and write files at `${dataRoot}/media/<name>`. */
-export const dataRoot = mediaRoot(process.env);
+
+/**
+ * Remove registry rows that no assignment points at any more, together with
+ * their files. Called after a successful image save/replace/remove so a
+ * replacement does not leave the old file behind. A row whose file cannot be
+ * deleted is kept, so `npm run db:gc` still reports it instead of losing track.
+ * Only rows are considered: a file written by an upload that never committed
+ * has no row yet and is not touched.
+ */
+export async function pruneMedia(): Promise<string[]> {
+  const pool = await getPool();
+  const rows = (
+    await new sql.Request(pool).query(`
+      SELECT m.Id, m.FileName FROM ${table('MediaFile')} m
+      WHERE NOT EXISTS (SELECT 1 FROM ${table('VisualImage')}  v WHERE v.MediaId = m.Id)
+        AND NOT EXISTS (SELECT 1 FROM ${table('GalleryPhoto')} g WHERE g.MediaId = m.Id)
+        AND NOT EXISTS (SELECT 1 FROM ${table('ArtworkMedia')} a WHERE a.MediaId = m.Id);`)
+  ).recordset;
+  const removed: string[] = [];
+  for (const row of rows) {
+    const fileName = String(row.FileName);
+    try {
+      await deleteMedia(fileName);
+    } catch (error) {
+      console.error('[media] could not delete', fileName, error instanceof Error ? error.message : error);
+      continue;
+    }
+    await new sql.Request(pool)
+      .input('Id', sql.UniqueIdentifier, row.Id)
+      .query(`DELETE FROM ${table('MediaFile')} WHERE Id = @Id;`);
+    removed.push(fileName);
+  }
+  return removed;
+}
 
 const table = (name: string) => `${schemaName()}.${name}`;
 

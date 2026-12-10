@@ -2,10 +2,10 @@
 // This module is plain JS so both the Next app (via lib/media.d.mts) and the
 // migration scripts can use the exact same rules.
 //
-// Layout: MEDIA_ROOT/media/<uuid>.<ext>
-//   The unchanged routes write and read `path.join(dataRoot, 'media', name)`,
-//   and the SQL driver exposes `dataRoot = MEDIA_ROOT`, so there is exactly one
-//   flat folder. MediaFile.Root records provenance only; it is not a path.
+// Layout: <MEDIA_ROOT>/media/<uuid>.<ext> - one flat folder shared by artwork
+// and uploads, on the host's persistent disk. MEDIA_ROOT defaults to
+// <cwd>/.media; set it to a mounted volume outside the deployment folder.
+// MediaFile.Root records provenance only; it is not a path.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
