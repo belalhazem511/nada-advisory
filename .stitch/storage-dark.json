@@ -1,0 +1,11 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:3002",
+      "localStorage": [
+        { "name": "nada-theme-choice", "value": "dark" }
+      ]
+    }
+  ]
+}
