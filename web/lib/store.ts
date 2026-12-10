@@ -9,6 +9,7 @@
 import * as jsonStore from './store-json';
 import * as sqlStore from './store-sql';
 import type { Store } from './store-common';
+import { mergePerspectives } from './merge-perspectives';
 
 function useSqlServer(): boolean {
   const driver = (process.env.STORE_DRIVER || '').trim().toLowerCase();
@@ -23,12 +24,13 @@ const useSql = useSqlServer();
 /** Base media directory; routes append /media/<GUID file name>. */
 export const dataRoot: string = useSql ? sqlStore.dataRoot : jsonStore.dataRoot;
 
-export function read(): Promise<Store> {
-  return useSql ? sqlStore.read() : jsonStore.read();
+export async function read(): Promise<Store> {
+  return mergePerspectives(await (useSql ? sqlStore.read() : jsonStore.read()));
 }
 
 export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
-  return useSql ? sqlStore.change(fn) : jsonStore.change(fn);
+  const merged = (s: Store) => fn(mergePerspectives(s));
+  return useSql ? sqlStore.change(merged) : jsonStore.change(merged);
 }
 
 export * from './store-common';
