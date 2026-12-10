@@ -1,0 +1,89 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Cinematic scroll choreography — sole consumer of --sp (0→1), written by
+   shared/utils/scroll-progress.ts as each node traverses the viewport.
+   Every mask, parallax and stagger derives from that one variable, so
+   scrolling upward reverses the whole composition naturally.
+
+   Ownership:
+   - Nodes stamped [data-scrub] are excluded from the WAAPI reveal engine.
+   - :root defaults keep no-JS and reduced-motion visitors at final state.
+   - Timing/easing tokens (--dur-*, --ease-*) are defined in theme.css.
+   ═══════════════════════════════════════════════════════════════════ */
+:root{--sp:1;--shift:0px}
+
+/* Lenis inertia housekeeping (MotionDirector adds .lenis-active). */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
+.lenis.lenis-smooth iframe{pointer-events:none}
+html[data-editing]{scroll-behavior:auto!important}
+
+@media (prefers-reduced-motion: reduce){
+  [data-scrub]{--sp:1!important}
+}
+
+/* ── Home · The practice story ───────────────────────────────────────── */
+.v4-story .v4-story-photo img{transform:translate3d(0,calc((.5 - var(--sp)) * 6vh),0) scale(1.14)}
+.v4-story .v4-story-glass{transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 1.9 - .18),1)) * 54px))}
+.v4-story .v4-story-glass > *{--sd:0;opacity:clamp(0,calc((var(--sp) - var(--sd)) * 3.2),1);transform:translateY(calc((1 - clamp(0,calc((var(--sp) - var(--sd)) * 3.2),1)) * 26px))}
+.v4-story .v4-story-glass > *:nth-child(1){--sd:.14}
+.v4-story .v4-story-glass > *:nth-child(2){--sd:.22}
+.v4-story .v4-story-glass > *:nth-child(3){--sd:.30}
+.v4-story .v4-story-glass > *:nth-child(4){--sd:.38}
+
+/* ── Home · Personal invitation (image framing stays frozen by design) ── */
+.home-tour-invitation .v4-tour-glass{transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 1.8 - .15),1)) * 48px))}
+.home-tour-invitation .v4-tour-glass > *{--sd:0;opacity:clamp(0,calc((var(--sp) - var(--sd)) * 3),1);transform:translateY(calc((1 - clamp(0,calc((var(--sp) - var(--sd)) * 3),1)) * 22px))}
+.home-tour-invitation .v4-tour-glass > *:nth-child(1){--sd:.14}
+.home-tour-invitation .v4-tour-glass > *:nth-child(2){--sd:.22}
+.home-tour-invitation .v4-tour-glass > *:nth-child(3){--sd:.30}
+.home-tour-invitation .v4-tour-glass > *:nth-child(4){--sd:.38}
+
+/* ── Art & Perspectives · salon heading typography ────────────────────── */
+.salon-heading > *{--sd:0;opacity:clamp(0,calc((var(--sp) - var(--sd)) * 3),1);transform:translateY(calc((1 - clamp(0,calc((var(--sp) - var(--sd)) * 3),1)) * 30px))}
+.salon-heading > *:nth-child(1){--sd:.04}
+.salon-heading > *:nth-child(2){--sd:.14}
+.salon-heading > *:nth-child(3){--sd:.24}
+
+/* ── Art & Perspectives · each artwork unveils on its own scroll beat ── */
+.salon-piece{opacity:clamp(0,calc(var(--sp) * 2.6 - .28),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.6 - .28),1)) * 34px))}
+.salon-piece .salon-art{clip-path:inset(calc((1 - clamp(0,calc(var(--sp) * 2.3 - .12),1)) * 100%) 0 0 0)}
+.salon-note{opacity:clamp(0,calc(var(--sp) * 2.4 - .3),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.4 - .3),1)) * 30px))}
+
+/* ── About · story photograph and caption ─────────────────────────────── */
+.ed-photo{opacity:clamp(0,calc(var(--sp) * 2.5 - .28),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.5 - .28),1)) * 40px))}
+.ed-photo img{clip-path:inset(calc((1 - clamp(0,calc(var(--sp) * 2.2 - .1),1)) * 100%) 0 0 0);transform:scale(1.05)}
+
+/* ── About · immersive room: depth on the plate, glass settles in ─────── */
+.ed-immersive{overflow:hidden}
+.ed-immersive > img{transform:translate3d(0,calc((.5 - var(--sp)) * 7vh),0) scale(1.16)}
+.ed-immersive .ed-glass{opacity:clamp(0,calc(var(--sp) * 2.3 - .3),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.3 - .3),1)) * 44px))}
+.ed-immersive .ed-glass > *{--sd:0;opacity:clamp(0,calc((var(--sp) - var(--sd)) * 3),1);transform:translateY(calc((1 - clamp(0,calc((var(--sp) - var(--sd)) * 3),1)) * 22px))}
+.ed-immersive .ed-glass > *:nth-child(1){--sd:.12}
+.ed-immersive .ed-glass > *:nth-child(2){--sd:.22}
+
+/* ── Services · sequential plate reveals ──────────────────────────────── */
+.ed-service-image{opacity:clamp(0,calc(var(--sp) * 2.5 - .3),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.5 - .3),1)) * 36px))}
+.ed-service-image img{clip-path:inset(calc((1 - clamp(0,calc(var(--sp) * 2.2 - .1),1)) * 100%) 0 0 0);transform:scale(1.04)}
+
+/* ── Private tours · gallery wall plates ──────────────────────────────── */
+.ed-art-wall > figure{opacity:clamp(0,calc(var(--sp) * 2.5 - .3),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.5 - .3),1)) * 36px))}
+.ed-art-wall > figure > button{clip-path:inset(calc((1 - clamp(0,calc(var(--sp) * 2.2 - .12),1)) * 100%) 0 0 0)}
+
+/* ── Interlude walls (owner + public) ─────────────────────────────────── */
+.v6-wall .v6-work,.ve-extra-wall > figure{opacity:clamp(0,calc(var(--sp) * 2.5 - .3),1);transform:translateY(calc((1 - clamp(0,calc(var(--sp) * 2.5 - .3),1)) * 34px))}
+.v6-wall .v6-work img,.ve-extra-wall > figure img{clip-path:inset(calc((1 - clamp(0,calc(var(--sp) * 2.2 - .1),1)) * 100%) 0 0 0);transform:scale(1.05)}
+
+/* ── Home entrance plays once per browser tab (flag set in layout) ────── */
+html[data-entrance="done"] .v4-entrance,
+html[data-entrance="done"] .v4-entrance *{animation:none!important}
+html[data-entrance="done"] .v4-door,
+html[data-entrance="done"] .brand-intro-mark{display:none!important}
+
+@media (prefers-reduced-motion: reduce){
+  .v4-story .v4-story-photo img,.ed-immersive > img{transform:none!important}
+  .v4-story .v4-story-glass,.home-tour-invitation .v4-tour-glass,.salon-heading > *,.salon-piece,.salon-note,.ed-photo,.ed-immersive .ed-glass,.ed-service-image,.ed-art-wall > figure,.v6-wall .v6-work,.ve-extra-wall > figure{opacity:1!important;transform:none!important;clip-path:none!important}
+  .v4-story .v4-story-glass > *,.home-tour-invitation .v4-tour-glass > *,.salon-heading > *,.ed-immersive .ed-glass > *{opacity:1!important;transform:none!important}
+  .salon-piece .salon-art,.ed-photo img,.ed-service-image img,.ed-art-wall > figure > button,.v6-wall .v6-work img,.ve-extra-wall > figure img{clip-path:none!important}
+}
