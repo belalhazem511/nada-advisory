@@ -1,0 +1,62 @@
+/* Brand tokens are owned by theme.css; this file only refines motion behaviour. */
+html[data-theme="dark"]{--accent:#d8c8ad;--accent-soft:#d8c8ad}
+/* A single underline, with no font-weight or geometry changes on hover. */
+.header .navlinks a{position:relative;display:inline-flex;align-items:center;min-height:38px;text-decoration:none;transition:color .24s ease}
+.header .navlinks a::after{bottom:4px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+
+
+
+
+.header .mobile-menu-panel a{padding-inline:10px;transition:opacity .3s ease,transform .35s ease,color .24s ease,background-color .24s ease}
+
+
+
+
+
+html:not([data-theme="dark"]) .ed :is(.ed-kicker,.ed-service-index a span,.ed-interests p span,.ed-contact-location span),html:not([data-theme="dark"]) .review-editorial-deck :is(.review-quote,.review-card-kicker,cite){color:var(--accent)}
+html[data-theme="dark"] :is(.ed-kicker,.eyebrow,.salon-kicker,.review-editorial-deck .review-quote){color:var(--accent)}
+
+/* Permanent dark/photo-backed rooms keep legible accents in both themes. */
+.ed-end .eyebrow,.v4-walk .eyebrow,.v6-interlude .eyebrow,.v4-story-glass .eyebrow,.v4-tour-glass .eyebrow,.ed-tour-hero .eyebrow,.ed-immersive .eyebrow{color:var(--accent-on-dark)}
+/* No scroll-linked transforms on large image layers: stable framing during scroll. */
+[data-parallax]{--shift:0px}
+/* Advisory: animate the column widths, not the content's intrinsic size. */
+.v4-rooms{height:clamp(520px,42vw,610px);min-height:0;align-items:stretch}
+.v4-rooms article{flex:1 1 0%;min-width:0;min-height:0;transition:flex-grow .65s cubic-bezier(.22,.61,.36,1);overflow:hidden;isolation:isolate}
+.v4-rooms article.room-active{flex-grow:2.6}
+.v4-rooms article>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1);transition:transform .8s cubic-bezier(.22,.61,.36,1);backface-visibility:hidden}
+.v4-rooms article.room-active>img{transform:scale(1.035)}
+.v4-room-select{position:relative;flex:0 0 auto;z-index:1;min-width:0}
+.v4-room-select h3{font-size:clamp(22px,2.65vw,44px);overflow-wrap:normal;text-wrap:balance}
+.v4-room-copy,.room-active .v4-room-copy{display:grid;grid-template-rows:0fr;max-height:none;min-height:0;opacity:0;overflow:hidden;padding:0 25px;visibility:hidden;transition:grid-template-rows .45s cubic-bezier(.22,.61,.36,1),opacity .16s ease,visibility 0s .45s}
+.v4-room-copy-inner{min-height:0;overflow:hidden}
+.v4-room-copy-inner p{margin-bottom:14px}
+.v4-room-copy-inner a{margin-bottom:25px}
+.room-active .v4-room-copy{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .45s cubic-bezier(.22,.61,.36,1) .12s,opacity .3s ease .35s,visibility 0s}
+@media(max-width:900px){
+  .v4-rooms{height:auto;min-height:0;flex-direction:column}
+  .v4-rooms article,.v4-rooms article.room-active{flex:none!important;height:150px;min-height:0;transition:height .58s cubic-bezier(.22,.61,.36,1)}
+  .v4-rooms article.room-active{height:clamp(420px,60vw,500px)}
+  .v4-room-select h3{font-size:clamp(25px,5vw,42px)}
+}
+@media(max-width:480px){.v4-room-select{padding:20px}.v4-room-copy,.room-active .v4-room-copy{padding-inline:20px}.v4-rooms article.room-active{height:450px}}
+@media(prefers-reduced-motion:reduce){
+  .v4-rooms article,.v4-rooms article>img,.v4-room-copy,.room-active .v4-room-copy,.header .navlinks a::after,.header .mobile-menu-panel a{transition:none!important}
+}
+.ve-block-edit .v4-room-copy{transition:none!important}
+
+/* Beige is the dark-room accent; Rich Maroon is the interaction colour in both modes. */
+html[data-theme="dark"]{--accent:#d8c8ad;--accent-soft:#e8ddca;--accent-on-dark:#d8c8ad}
+html[data-theme="dark"] .theme-toggle-thumb{background:var(--accent)}
+
+
+
+
+/* Underlined editorial CTAs keep their layout and gain the same maroon hover. */
+#main-content :is(.ed-link,.ed-discover,.v4-link,.textlink,.v4-entry-glass>a,.v4-room-copy a){transition:background-color .25s ease,color .25s ease,border-color .25s ease;gap:30px}
+
+
+
+
+
+@media(prefers-reduced-motion:reduce){#main-content :is(.ed-link,.ed-discover,.v4-link,.textlink,.v4-entry-glass>a,.v4-room-copy a){transition:none!important}}
