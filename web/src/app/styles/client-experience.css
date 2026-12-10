@@ -16,7 +16,7 @@
 .v13-review-section .v13-reviews{width:min(100%,1120px);margin-inline:auto;text-align:center}
 .v13-review-section .v13-reviews .public-review-window{background:transparent}
 .v13-review-section .v13-leave-review{display:inline-flex;margin-top:clamp(26px,4vw,48px);padding-bottom:8px;border-bottom:1px solid currentColor;font-size:12px;letter-spacing:.04em;transition:gap .3s ease,color .3s ease}
-.v13-review-section .v13-leave-review:hover{gap:18px;color:var(--accent)}
+
 .v13-contact-ending{grid-template-columns:1fr;padding-top:clamp(65px,8vw,110px);padding-bottom:clamp(65px,8vw,110px)}
 .v13-contact-ending>div{max-width:760px}
 .v13-contact-ending>div+div{border:0;padding:0}
@@ -38,7 +38,7 @@
 .feedback-mark{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;font:600 12px var(--sans);background:#ffffffa8}
 .form-feedback.is-success .feedback-mark{color:#355b43}
 .form-feedback.is-error .feedback-mark{color:#a04f3d}
-.form input:focus,.form textarea:focus,.form select:focus{border-color:#8c795d;box-shadow:0 0 0 3px #8c795d16;outline:none;transition:border-color .25s,box-shadow .25s}
+.form input:focus,.form textarea:focus,.form select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8c795d16;outline:none;transition:border-color .25s,box-shadow .25s}
 .form input:invalid:not(:placeholder-shown),.form textarea:invalid:not(:placeholder-shown){border-color:#b87967}
 @keyframes form-feedback-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 
@@ -54,8 +54,8 @@
 .mobile-menu-panel a{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1px solid #d9d6ce;font-family:var(--serif);font-size:21px;opacity:0;transform:translateY(8px);transition:opacity .3s ease,transform .35s ease,color .2s}
 .mobile-menu.is-open .mobile-menu-panel a{opacity:1;transform:translateY(0);transition-delay:calc(var(--menu-index)*45ms + 70ms)}
 .mobile-menu-panel a span{font:12px var(--sans);color:var(--accent);transition:transform .25s ease}
-.mobile-menu-panel a:hover{color:var(--accent)}
-.mobile-menu-panel a:hover span{transform:translate(3px,-3px)}
+
+
 @media(max-width:700px){.mobile-menu{display:block}.mobile-menu-panel{right:-18px}.v13-review-section{padding:66px 18px}.v13-review-section .review-editorial-deck{margin-top:26px}.ed-review-form summary{padding:18px 0}.form-feedback:not(:empty){font-size:12px}}
 @media(prefers-reduced-motion:reduce){.form-feedback,.form-feedback:not(:empty),.mobile-menu-panel,.mobile-menu-panel a,.mobile-menu-icon i,.ed-review-form summary span{animation:none!important;transition:none!important}.mobile-menu-panel a{opacity:1;transform:none}.mobile-menu-panel{transform:none}}
 .form :user-invalid{border-color:#b87967!important;box-shadow:0 0 0 2px #b8796714}
