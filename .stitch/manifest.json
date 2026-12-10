@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "stitch": {
+    "projectId": "18175361516873572658",
+    "referenceScreen": {
+      "id": "node_4988191018751074692",
+      "route": "/contact",
+      "title": "Contact - Light",
+      "deviceType": "DESKTOP",
+      "extractedAt": "2026-12-10T14:42:34.077Z"
+    },
+    "referenceScreens": [
+      {
+        "id": "node_1912572183696618278",
+        "route": "/",
+        "title": "Home - Light",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-10T14:42:07.839Z"
+      },
+      {
+        "id": "node_5766874708207251237",
+        "route": "/about",
+        "title": "About - Light",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-10T14:42:15.657Z"
+      },
+      {
+        "id": "node_9461987230637582220",
+        "route": "/services",
+        "title": "Services - Light",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-10T14:42:19.604Z"
+      },
+      {
+        "id": "node_10056294403452466785",
+        "route": "/private-gallery-tours",
+        "title": "Private Gallery Tours - Light",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-10T14:42:26.385Z"
+      },
+      {
+        "id": "node_4988191018751074692",
+        "route": "/contact",
+        "title": "Contact - Light",
+        "deviceType": "DESKTOP",
+        "extractedAt": "2026-12-10T14:42:34.077Z"
+      }
+    ]
+  }
+}
