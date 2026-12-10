@@ -1,0 +1,32 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Page + theme transitions — sole owner of ::view-transition rules.
+
+   Route navigation (Next App Router + React <ViewTransition>):
+   every public page wraps its root <main> in
+   <ViewTransition enter="room-enter" exit="room-exit">. The old room
+   steps away quickly; the new room settles in gently — asymmetry keeps
+   navigation feeling instant while content arrives with ceremony.
+   Header/footer ride the root snapshot (identical pixels read as an
+   anchored frame). Back/forward deliberately skips transitions in React
+   to preserve scroll restoration; engines re-init via usePathname.
+
+   Theme switching: theme-toggle marks html[data-vt="theme"] around its
+   manual transition so the signature 560ms crossfade owns the root
+   snapshot instead of the route choreography.
+   ═══════════════════════════════════════════════════════════════════ */
+::view-transition{pointer-events:none}
+
+::view-transition-old(.room-exit){animation:room-out var(--dur-room-out) cubic-bezier(.4,0,1,1) both}
+::view-transition-new(.room-enter){animation:room-in var(--dur-room-in) var(--ease-expo) 80ms both}
+@keyframes room-out{to{opacity:0;transform:translateY(-14px) scale(.986)}}
+@keyframes room-in{from{opacity:0;transform:translateY(22px) scale(.992)}to{opacity:1;transform:none}}
+
+/* Root snapshot (header/footer): fast, quiet crossfade on route changes… */
+::view-transition-old(root),::view-transition-new(root){animation-duration:320ms;animation-timing-function:var(--ease-expo)}
+/* …and the signature 560ms theme crossfade when the toggle drives it. */
+html[data-vt="theme"]::view-transition-old(root),
+html[data-vt="theme"]::view-transition-new(root){animation-duration:var(--dur-theme);animation-timing-function:var(--ease-reveal)}
+
+@media (prefers-reduced-motion: reduce){
+  ::view-transition-old(*),::view-transition-new(*),::view-transition-group(*){animation-duration:0s!important;animation-delay:0s!important}
+}
