@@ -1,3 +1,4 @@
+import {OrderEditor} from '@/features/editor/components/order-editor';
 import type { Metadata } from "next";
 import "./globals.css";
 import { Cormorant_Garamond, Inter } from "next/font/google";
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
     siteName: "Nada Advisory",
     title: "Nada Advisory | Contemporary Art Advisory",
     description: "Boutique art advisory and curation practice connecting contemporary art with businesses, interior professionals and private collectors in Montreal.",
-    images: [{ url: "/brand/nada-logo.png", width: 1200, height: 630, alt: "Nada Advisory" }],
+    images: [{ url: "/brand/nada-logo.png", width: 2048, height: 341, alt: "Nada Advisory" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -49,10 +50,11 @@ export default async function RootLayout({
 }>) {
   const s=await read(); const admin=await authorized();
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`} data-scroll-behavior="smooth">
+    <html suppressHydrationWarning lang="en" className={`${serif.variable} ${sans.variable}`} data-scroll-behavior="smooth" data-theme="light">
       <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{__html:`(()=>{try{const saved=localStorage.getItem("nada-theme-choice");const theme=saved==="dark"?"dark":"light";document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;}catch(e){}try{if(sessionStorage.getItem("nada-entrance"))document.documentElement.dataset.entrance="done";else sessionStorage.setItem("nada-entrance","1");}catch(e){}})();`}} />
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}}}><Header/><MotionDirector/><div id="main-content" tabIndex={-1}>{children}</div><Footer/><VisualToolbar/></ContentProvider>
+        <ContentProvider admin={admin} initial={{copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}}}><Header/><MotionDirector/><div id="main-content" tabIndex={-1}>{children}</div><Footer/><VisualToolbar/><OrderEditor/></ContentProvider>
       </body>
     </html>
   );
