@@ -30,9 +30,13 @@ export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
   return useSql ? sqlStore.change(merged) : jsonStore.change(merged);
 }
 
-/** Delete image files and registry rows that nothing references any more. */
-export function pruneUnusedMedia(): Promise<string[]> {
-  return useSql ? sqlStore.pruneMedia() : jsonStore.pruneMedia();
+/**
+ * Delete images that nothing references any more. `replaced` lists the old
+ * references a change dropped; the JSON driver has no registry to scan, so it
+ * needs them. The SQL driver finds every unreferenced row by itself.
+ */
+export function pruneUnusedMedia(replaced: string[] = []): Promise<string[]> {
+  return useSql ? sqlStore.pruneMedia() : jsonStore.pruneMedia(replaced);
 }
 
 export * from './store-common';

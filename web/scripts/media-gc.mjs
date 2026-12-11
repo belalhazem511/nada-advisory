@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Reconcile the SQL Server MediaFile registry with the files on disk.
+// Reconcile the SQL Server MediaFile registry with the images it points at:
+// Cloudinary links (checked with a HEAD request) and legacy disk files.
 //
 // Report-only by default. Nothing is deleted unless you ask for it:
 //
 //   npm run db:gc                             report only
-//   npm run db:gc -- --apply                  delete files that no row references
-//   npm run db:gc -- --delete-missing-rows    remove rows (and their image assignments) whose file is gone
+//   npm run db:gc -- --apply                  delete legacy disk files that no row references
+//   npm run db:gc -- --delete-missing-rows    remove rows (and their image assignments) whose image is gone
 //   npm run db:gc -- --strict                 exit 2 when anything is wrong
 //
-// Hash drift is always reported, never auto-repaired: a changed file usually
-// means it was replaced or restored from a backup, and guessing would destroy
-// the evidence.
+// Hash drift is checked for legacy disk files only, and is never auto-repaired:
+// a changed file usually means it was replaced or restored from a backup, and
+// guessing would destroy the evidence.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,12 +21,13 @@ import { connect, describeError, hasFlag, resolveSchema } from './lib/db.mjs';
 
 const HELP = `Usage: node scripts/media-gc.mjs [options]
 
-Run it with the same MEDIA_ROOT as the app, or it compares the registry with
-the wrong folder.
+Cloudinary links are checked with a HEAD request. Set CLOUDINARY_CLOUD_NAME,
+CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in web/.env. Legacy disk files are
+checked under the same MEDIA_ROOT as the app.
 
 Options:
-  --apply                 Delete files on disk that no MediaFile row references.
-  --delete-missing-rows   Delete MediaFile rows whose file is missing, together with
+  --apply                 Delete legacy disk files that no MediaFile row references.
+  --delete-missing-rows   Delete MediaFile rows whose image is gone, together with
                           their GalleryPhoto / VisualImage / ArtworkMedia assignments.
   --strict                Exit with code 2 when any issue is found.
   --schema=<name>         Target schema (default: DB_SCHEMA or dbo).
@@ -45,6 +47,7 @@ const schema = resolveSchema(argv);
 const T = (table) => `${schema}.${table}`;
 
 const LIMIT = 50;
+const absolute = (value) => /^https?:\/\//i.test(String(value || '').trim());
 
 const hex = (value) =>
   Buffer.isBuffer(value) ? value.toString('hex') : Buffer.from(value ?? []).toString('hex');
@@ -54,6 +57,16 @@ function section(title, items, describe) {
   console.log(`\n${title} (${items.length}):`);
   for (const item of items.slice(0, LIMIT)) console.log(`  - ${describe(item)}`);
   if (items.length > LIMIT) console.log(`  ... and ${items.length - LIMIT} more`);
+}
+
+/** HEAD request: does this Cloudinary link still answer? */
+async function remoteExists(url) {
+  try {
+    const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 try {
@@ -67,11 +80,10 @@ try {
         ORDER BY Root, FileName`)
     ).recordset;
 
-    console.log(`Media root: ${mediaRoot()}`);
-    console.log(`Registry:   ${rows.length} row(s) in ${T('MediaFile')}`);
+    console.log(`Media root (legacy files): ${mediaRoot()}`);
+    console.log(`Registry: ${rows.length} row(s) in ${T('MediaFile')}`);
 
-    // --- what is actually on disk -----------------------------------------
-    // One flat folder: <MEDIA_ROOT>/media, shared by artwork and uploads.
+    // --- what is actually on disk (legacy layout) -------------------------
     const dir = mediaDir(process.env);
     const onDisk = new Map(); // fileName -> absolute path
     const unexpected = [];
@@ -79,7 +91,7 @@ try {
     try {
       entries = await fs.readdir(dir, { withFileTypes: true });
     } catch (error) {
-      if (error?.code !== 'ENOENT') throw error; // folder may not exist yet
+      if (error?.code !== 'ENOENT') throw error; // folder may not exist any more
     }
     for (const entry of entries) {
       if (entry.isDirectory()) {
@@ -98,10 +110,19 @@ try {
     }
 
     // --- reconcile ---------------------------------------------------------
-    const missing = []; // row without file
-    const drift = []; // file exists, size/hash differs
+    const missing = []; // row without image
+    const drift = []; // legacy file exists, size/hash differs
+    let cloud = 0;
     for (const row of rows) {
       const key = String(row.FileName);
+      const url = String(row.Url ?? '');
+
+      if (absolute(url)) {
+        cloud += 1;
+        if (!(await remoteExists(url))) missing.push(row);
+        continue; // no hash for CDN assets
+      }
+
       const file = onDisk.get(key);
       if (!file) {
         missing.push(row);
@@ -119,10 +140,10 @@ try {
     const orphans = [...onDisk.entries()].map(([key, file]) => ({ key, file }));
 
     // --- report ------------------------------------------------------------
-    section('Rows whose file is missing', missing, (row) => `${row.FileName}  [${row.Root}]  (${row.Url})`);
-    section('Files with no registry row', orphans, (item) => item.key);
+    section('Rows whose image is gone', missing, (row) => `${row.FileName}  [${row.Root}]  (${row.Url})`);
+    section('Legacy files with no registry row', orphans, (item) => item.key);
     section(
-      'Size or hash drift',
+      'Size or hash drift (legacy files)',
       drift,
       (item) =>
         `${item.row.FileName}  [${item.row.Root}]  row=${Number(item.row.ByteLength)}B/${hex(item.row.Sha256).slice(0, 12)}  disk=${item.size}B/${item.sha256.toString('hex').slice(0, 12)}`,
@@ -130,10 +151,12 @@ try {
     section('Unexpected entries (ignored)', unexpected, (item) => item);
 
     if (!missing.length && !orphans.length && !drift.length) {
-      console.log('\nNo issues: every row has a file, every file has a row, hashes match.');
+      console.log(
+        `\nNo issues: ${cloud} Cloudinary link(s) answer, every legacy row has a file, every file has a row, hashes match.`,
+      );
     }
 
-    // --- actions -----------------------------------------------------------
+    // --- actions ------------------------------------------------------------
     if (applyFiles && orphans.length) {
       let removed = 0;
       for (const item of orphans) {
@@ -144,7 +167,7 @@ try {
           console.error(`  ! could not delete ${item.key}: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      console.log(`\nDeleted ${removed} unreferenced file(s).`);
+      console.log(`\nDeleted ${removed} unreferenced legacy file(s).`);
     } else if (!applyFiles && orphans.length) {
       console.log('\nFiles are untouched. Re-run with --apply to delete the unreferenced files above.');
     }
@@ -170,13 +193,12 @@ try {
       console.log('\nRows are untouched. Re-run with --delete-missing-rows to remove them and their assignments.');
     }
 
-    // Reflect what is left after any --apply / --delete-missing-rows actions.
     const remainingOrphans = applyFiles ? 0 : orphans.length;
     const remainingMissing = deleteRows ? 0 : missing.length;
     const issues = remainingMissing + remainingOrphans + drift.length;
     console.log(
-      `\nSummary: ${rows.length} row(s) checked; ${remainingOrphans} orphan file(s), ` +
-        `${remainingMissing} missing file(s), ${drift.length} drifted file(s) -> ${issues} remaining issue(s).`,
+      `\nSummary: ${rows.length} row(s) checked (${cloud} Cloudinary); ${remainingOrphans} orphan file(s), ` +
+        `${remainingMissing} missing image(s), ${drift.length} drifted file(s) -> ${issues} remaining issue(s).`,
     );
     if (strict && issues) process.exitCode = 2;
   } finally {

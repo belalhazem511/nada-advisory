@@ -10,7 +10,7 @@
 //   RemovedPhoto    Store.removedPhotos
 //   RestoredPage    Store.restoredPages
 //   PageLayoutBlock Store.layouts       (ordered blocks per page)
-//   MediaFile       registry of GUID-named files on disk
+//   MediaFile       registry of GUID-named images; Url holds the Cloudinary link
 //
 // change() keeps the read-modify-write contract of the JSON driver, but inside
 // a transaction guarded by sp_getapplock, so concurrent writers (including
@@ -19,7 +19,9 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import sql from 'mssql';
 import { getPool, schemaName } from './db/pool';
-import { contentTypeFor, deleteMedia, mediaPath, mediaUrl, MEDIA_NAME } from './media.mjs';
+import { contentTypeFor, mediaPath, mediaUrl } from './media.mjs';
+import { remoteImageSize } from './cloudinary.mjs';
+import { removeImage } from './media-files';
 import type { Block, Entry, EntryKind, Store } from './store-common';
 
 const empty = (): Store => ({ entries: [], copy: {}, media: {} });
@@ -27,17 +29,18 @@ const empty = (): Store => ({ entries: [], copy: {}, media: {} });
 
 /**
  * Remove registry rows that no assignment points at any more, together with
- * their files. Called after a successful image save/replace/remove so a
- * replacement does not leave the old file behind. A row whose file cannot be
- * deleted is kept, so `npm run db:gc` still reports it instead of losing track.
- * Only rows are considered: a file written by an upload that never committed
- * has no row yet and is not touched.
+ * their images (a Cloudinary asset, or a file from the old disk layout). Called
+ * after a successful image save/replace/remove so a replacement does not leave
+ * the old photo behind. A row whose image cannot be deleted is kept, so
+ * `npm run db:gc` still reports it instead of losing track. Only rows are
+ * considered: an image uploaded by a change that never committed has no row yet
+ * and is not touched.
  */
 export async function pruneMedia(): Promise<string[]> {
   const pool = await getPool();
   const rows = (
     await new sql.Request(pool).query(`
-      SELECT m.Id, m.FileName FROM ${table('MediaFile')} m
+      SELECT m.Id, m.FileName, m.Url FROM ${table('MediaFile')} m
       WHERE NOT EXISTS (SELECT 1 FROM ${table('VisualImage')}  v WHERE v.MediaId = m.Id)
         AND NOT EXISTS (SELECT 1 FROM ${table('GalleryPhoto')} g WHERE g.MediaId = m.Id)
         AND NOT EXISTS (SELECT 1 FROM ${table('ArtworkMedia')} a WHERE a.MediaId = m.Id);`)
@@ -46,7 +49,7 @@ export async function pruneMedia(): Promise<string[]> {
   for (const row of rows) {
     const fileName = String(row.FileName);
     try {
-      await deleteMedia(fileName);
+      await removeImage(String(row.Url || fileName));
     } catch (error) {
       console.error('[media] could not delete', fileName, error instanceof Error ? error.message : error);
       continue;
@@ -72,10 +75,10 @@ const SELECT_ALL = () => `
   SELECT [Key], [Value] FROM ${table('ContentText')};
   SELECT [Key], [Value] FROM ${table('VisualText')};
 
-  SELECT i.[Key], m.FileName
+  SELECT i.[Key], m.Url
   FROM ${table('VisualImage')} i JOIN ${table('MediaFile')} m ON m.Id = i.MediaId;
 
-  SELECT g.[Key], m.FileName, g.SortOrder
+  SELECT g.[Key], m.Url, g.SortOrder
   FROM ${table('GalleryPhoto')} g JOIN ${table('MediaFile')} m ON m.Id = g.MediaId
   ORDER BY g.[Key], g.SortOrder;
 
@@ -85,7 +88,7 @@ const SELECT_ALL = () => `
   SELECT Page, BlockId, [Type], Hidden
   FROM ${table('PageLayoutBlock')} ORDER BY Page, SortOrder;
 
-  SELECT a.SlotId, m.FileName
+  SELECT a.SlotId, m.Url
   FROM ${table('ArtworkMedia')} a JOIN ${table('MediaFile')} m ON m.Id = a.MediaId;`;
 
 function toEntry(row: Row): Entry {
@@ -133,13 +136,13 @@ async function load(tx?: sql.Transaction): Promise<Store> {
   store.visualCopy = visualCopy;
 
   const visualImages: Record<string, string> = {};
-  for (const row of visualImageRows) visualImages[String(row.Key)] = mediaUrl(String(row.FileName));
+  for (const row of visualImageRows) visualImages[String(row.Key)] = String(row.Url ?? '');
   store.visualImages = visualImages;
 
   const galleryPhotos: Record<string, string[]> = {};
   for (const row of galleryRows) {
     const key = String(row.Key);
-    (galleryPhotos[key] ??= []).push(mediaUrl(String(row.FileName)));
+    (galleryPhotos[key] ??= []).push(String(row.Url ?? ''));
   }
   store.galleryPhotos = galleryPhotos;
 
@@ -165,7 +168,7 @@ async function load(tx?: sql.Transaction): Promise<Store> {
   }
   store.layouts = layouts;
 
-  for (const row of artworkRows) store.media[String(row.SlotId)] = String(row.FileName);
+  for (const row of artworkRows) store.media[String(row.SlotId)] = String(row.Url ?? '');
 
   return store;
 }
@@ -201,22 +204,38 @@ export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
 
 const changed = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
 
-function fileNameOf(reference: string): string | null {
-  const name = String(reference || '').split('/').pop() ?? '';
-  return MEDIA_NAME.test(name) ? name : null;
+const absolute = (value: string) => /^https?:\/\//i.test(value);
+
+/**
+ * Split a stored reference into the GUID file name (the MediaFile key) and the
+ * link to show on the site: a Cloudinary link, or an old local one.
+ *
+ * The link's extension can differ from the upload (Cloudinary turns many files
+ * into `.jpg`). Only the GUID identifies the image, so the file name always
+ * uses `.jpeg` for `.jpg`, which is what MEDIA_NAME and the schema allow.
+ */
+const MEDIA_REF = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpe?g|png|webp)$/i;
+function imageRef(reference: string): { fileName: string; url: string } | null {
+  const value = String(reference || '').trim();
+  const match = (value.split('/').pop() ?? '').match(MEDIA_REF);
+  if (!match) return null;
+  const ext = match[2].toLowerCase() === 'jpg' ? 'jpeg' : match[2].toLowerCase();
+  const fileName = `${match[1].toLowerCase()}.${ext}`;
+  return { fileName, url: absolute(value) ? value : mediaUrl(fileName) };
 }
 
-/** Register any newly referenced image files before rows that point at them. */
+/** Register any newly referenced images before rows that point at them. */
 async function syncMedia(tx: sql.Transaction, store: Store) {
-  const referenced = new Map<string, 'uploads' | 'artwork'>();
-  const claim = (fileName: string | null, root: 'uploads' | 'artwork') => {
-    if (fileName && !referenced.has(fileName)) referenced.set(fileName, root);
+  const referenced = new Map<string, { url: string; root: 'uploads' | 'artwork' }>();
+  const claim = (reference: string | null, root: 'uploads' | 'artwork') => {
+    const ref = imageRef(reference ?? '');
+    if (ref && !referenced.has(ref.fileName)) referenced.set(ref.fileName, { url: ref.url, root });
   };
 
-  for (const name of Object.values(store.media ?? {})) claim(fileNameOf(name), 'artwork');
-  for (const url of Object.values(store.visualImages ?? {})) claim(fileNameOf(url), 'uploads');
+  for (const url of Object.values(store.media ?? {})) claim(url, 'artwork');
+  for (const url of Object.values(store.visualImages ?? {})) claim(url, 'uploads');
   for (const list of Object.values(store.galleryPhotos ?? {})) {
-    for (const url of list) claim(fileNameOf(url), 'uploads');
+    for (const url of list) claim(url, 'uploads');
   }
   if (!referenced.size) return;
 
@@ -226,22 +245,28 @@ async function syncMedia(tx: sql.Transaction, store: Store) {
     ),
   );
 
-  for (const [fileName, root] of referenced) {
+  for (const [fileName, { url, root }] of referenced) {
     if (existing.has(fileName)) continue;
     let byteLength = 0;
     let sha256 = Buffer.alloc(32);
-    try {
-      const bytes = await fs.readFile(mediaPath(fileName));
-      byteLength = bytes.length;
-      sha256 = createHash('sha256').update(bytes).digest();
-    } catch {
-      // File missing: register the row with zeroes so the GC reports it instead
-      // of silently dropping the reference.
+    if (absolute(url)) {
+      // A CDN asset: ask Cloudinary for its size. Its hash is not known, so the
+      // row keeps zeroes and db:gc skips the hash check for CDN rows.
+      byteLength = await remoteImageSize(url);
+    } else {
+      try {
+        const bytes = await fs.readFile(mediaPath(fileName));
+        byteLength = bytes.length;
+        sha256 = createHash('sha256').update(bytes).digest();
+      } catch {
+        // File missing: register the row with zeroes so the GC reports it instead
+        // of silently dropping the reference.
+      }
     }
     await new sql.Request(tx)
       .input('Id', sql.UniqueIdentifier, fileName.slice(0, 36))
       .input('FileName', sql.NVarChar(80), fileName)
-      .input('Url', sql.NVarChar(400), mediaUrl(fileName))
+      .input('Url', sql.NVarChar(400), url)
       .input('ContentType', sql.VarChar(20), contentTypeFor(fileName))
       .input('ByteLength', sql.Int, byteLength)
       .input('Sha256', sql.VarBinary(32), sha256)
@@ -318,8 +343,8 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
 
   if (changed(before.media, after.media)) {
     await request().query(`DELETE FROM ${table('ArtworkMedia')};`);
-    for (const [slot, fileName] of Object.entries(after.media ?? {})) {
-      const name = fileNameOf(fileName);
+    for (const [slot, reference] of Object.entries(after.media ?? {})) {
+      const name = imageRef(reference)?.fileName;
       if (!name) continue;
       await request()
         .input('SlotId', sql.VarChar(2), slot)
@@ -333,7 +358,7 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
   if (changed(before.visualImages, after.visualImages)) {
     await request().query(`DELETE FROM ${table('VisualImage')};`);
     for (const [key, url] of Object.entries(after.visualImages ?? {})) {
-      const name = fileNameOf(url);
+      const name = imageRef(url)?.fileName;
       if (!name) continue;
       await request()
         .input('Key', sql.NVarChar(350), key)
@@ -347,7 +372,7 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
     for (const [key, urls] of Object.entries(after.galleryPhotos ?? {})) {
       let order = 0;
       for (const url of urls ?? []) {
-        const name = fileNameOf(url);
+        const name = imageRef(url)?.fileName;
         if (!name) continue;
         await request()
           .input('Key', sql.NVarChar(350), key)

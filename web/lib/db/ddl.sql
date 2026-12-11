@@ -58,7 +58,7 @@ IF OBJECT_ID(N'${SCHEMA}.MediaFile', N'U') IS NULL
 CREATE TABLE ${SCHEMA}.MediaFile (
   Id          uniqueidentifier NOT NULL CONSTRAINT PK_MediaFile PRIMARY KEY,  -- GUID stem of FileName
   FileName    nvarchar(80)     NOT NULL CONSTRAINT UQ_MediaFile_FileName UNIQUE,
-  Url         nvarchar(400)    NOT NULL,                                     -- '/api/visual-media/<FileName>'
+  Url         nvarchar(400)    NOT NULL,                                     -- Cloudinary link (old rows: '/api/visual-media/<FileName>')
   ContentType varchar(20)      NOT NULL,                                     -- image/jpeg | image/png | image/webp
   ByteLength  int              NOT NULL,
   Sha256      binary(32)       NOT NULL,
