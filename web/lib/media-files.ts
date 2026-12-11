@@ -1,41 +1,47 @@
-// Uploaded image files live on the server's persistent disk (MEDIA_ROOT/media).
-// The database stores only metadata, so nothing here touches SQL Server.
-import { deleteMedia, mediaRoot, readMedia, writeMedia } from './media.mjs';
+// Uploaded photos live on Cloudinary. SQL Server stores only the returned link,
+// so nothing here writes to the server disk and it works on Vercel.
+import { contentTypeFor, deleteMedia } from './media.mjs';
+import { destroyCloudImage, isCloudinaryUrl, uploadCloudImage } from './cloudinary.mjs';
 
 /**
- * Write one image and return its GUID file name. Throws a clear error when the
- * folder is not writable (read-only host, wrong MEDIA_ROOT, missing volume).
+ * Upload one image and return its public CDN link.
+ * Throws a clear error when Cloudinary is not configured or refuses the file.
  */
 export async function saveImage(fileName: string, bytes: Buffer): Promise<string> {
   try {
-    await writeMedia(fileName, bytes);
-    return fileName;
+    const uploaded = await uploadCloudImage(fileName, bytes, contentTypeFor(fileName));
+    return uploaded.url;
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException)?.code;
-    if (
-      code === 'EROFS' ||
-      code === 'EACCES' ||
-      code === 'EPERM' ||
-      code === 'ENOENT' ||
-      code === 'ENOTDIR' ||
-      code === 'EEXIST' ||
-      code === 'ENOSPC'
-    ) {
-      throw new Error(
-        `Image storage is not writable at ${mediaRoot()}. Point MEDIA_ROOT at a persistent folder on this server.`,
-      );
+    const message = error instanceof Error ? error.message : String(error);
+    if (/not configured/i.test(message)) {
+      throw new Error(`${message} Photos cannot be stored without it.`);
     }
-    throw error;
+    throw new Error(`Could not store the photo on Cloudinary. ${message}`);
   }
 }
 
-/** Remove a file after a failed save. Never throws. */
-export async function discardImage(fileName: string): Promise<void> {
+/**
+ * Remove one stored image: a CDN asset, or a file from the old disk layout.
+ * Returns false when there was nothing to remove.
+ */
+export async function removeImage(reference: string): Promise<boolean> {
+  const value = String(reference || '').trim();
+  if (!value) return false;
+  if (isCloudinaryUrl(value)) return destroyCloudImage(value);
+  return deleteMedia(value);
+}
+
+/** Remove the image of a failed save. Never throws. */
+export async function discardImage(reference: string): Promise<void> {
   try {
-    await deleteMedia(fileName);
+    await removeImage(reference);
   } catch (error) {
-    console.error('[media] could not remove', fileName, error instanceof Error ? error.message : error);
+    console.error(
+      '[media] could not remove',
+      reference,
+      error instanceof Error ? error.message : error,
+    );
   }
 }
 
-export { readMedia };
+export { readMedia } from './media.mjs';

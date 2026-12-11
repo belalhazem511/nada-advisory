@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Store } from './store-common';
-import { mediaDir } from './media.mjs';
+import { MEDIA_NAME, mediaDir } from './media.mjs';
+import { removeImage } from './media-files';
 
 const root = process.env.NADA_DATA_DIR
   ? path.resolve(process.env.NADA_DATA_DIR)
@@ -48,17 +49,33 @@ export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
 }
 
 /**
- * Delete image files in <MEDIA_ROOT>/media that no assignment points at any more.
- * Files changed in the last minute are skipped: an upload writes its file just
- * before change() stores the reference.
+ * Delete images that no assignment points at any more: the `replaced`
+ * references dropped by a change, plus leftover files in <MEDIA_ROOT>/media
+ * from the old disk layout. Files changed in the last minute are skipped: an
+ * upload writes its file just before change() stores the reference.
  */
-export async function pruneMedia(): Promise<string[]> {
+export async function pruneMedia(replaced: string[] = []): Promise<string[]> {
   const s = await read();
   const referenced = new Set<string>();
   for (const url of [...Object.values(s.visualImages ?? {}), ...Object.values(s.galleryPhotos ?? {}).flat()]) {
     referenced.add(String(url).split('/').pop() ?? '');
   }
   for (const name of Object.values(s.media ?? {})) referenced.add(String(name));
+
+  const removed: string[] = [];
+  const seen = new Set<string>();
+  for (const reference of replaced) {
+    const value = String(reference ?? '').trim();
+    const name = value.split('/').pop() ?? '';
+    const usable = /^https?:\/\//i.test(value) || MEDIA_NAME.test(name);
+    if (!usable || seen.has(value) || referenced.has(name)) continue;
+    seen.add(value);
+    try {
+      if (await removeImage(value)) removed.push(name || value);
+    } catch (error) {
+      console.error('[media] could not delete', value, (error as Error).message);
+    }
+  }
 
   const dir = mediaDir(process.env);
   let names: string[];
@@ -68,7 +85,6 @@ export async function pruneMedia(): Promise<string[]> {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw e;
   }
-  const removed: string[] = [];
   for (const name of names) {
     if (referenced.has(name)) continue;
     const file = path.join(dir, name);
