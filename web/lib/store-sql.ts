@@ -244,16 +244,19 @@ async function syncMedia(tx: sql.Transaction, store: Store) {
       (row: Row) => String(row.FileName),
     ),
   );
+  const newRows = [...referenced].filter(([fileName]) => !existing.has(fileName));
+  if (!newRows.length) return;
 
-  for (const [fileName, { url, root }] of referenced) {
-    if (existing.has(fileName)) continue;
-    let byteLength = 0;
+  // Ask Cloudinary for all sizes at once, not one after another.
+  const sizes = await Promise.all(
+    newRows.map(([, { url }]) => (absolute(url) ? remoteImageSize(url) : Promise.resolve(null))),
+  );
+
+  const statements: Statement[] = [];
+  for (const [index, [fileName, { url, root }]] of newRows.entries()) {
+    let byteLength = sizes[index] ?? 0;
     let sha256 = Buffer.alloc(32);
-    if (absolute(url)) {
-      // A CDN asset: ask Cloudinary for its size. Its hash is not known, so the
-      // row keeps zeroes and db:gc skips the hash check for CDN rows.
-      byteLength = await remoteImageSize(url);
-    } else {
+    if (sizes[index] === null) {
       try {
         const bytes = await fs.readFile(mediaPath(fileName));
         byteLength = bytes.length;
@@ -263,165 +266,289 @@ async function syncMedia(tx: sql.Transaction, store: Store) {
         // of silently dropping the reference.
       }
     }
-    await new sql.Request(tx)
-      .input('Id', sql.UniqueIdentifier, fileName.slice(0, 36))
-      .input('FileName', sql.NVarChar(80), fileName)
-      .input('Url', sql.NVarChar(400), url)
-      .input('ContentType', sql.VarChar(20), contentTypeFor(fileName))
-      .input('ByteLength', sql.Int, byteLength)
-      .input('Sha256', sql.VarBinary(32), sha256)
-      .input('Root', sql.VarChar(20), root)
-      .query(`
-        IF NOT EXISTS (SELECT 1 FROM ${table('MediaFile')} WHERE FileName = @FileName)
-          INSERT INTO ${table('MediaFile')} (Id, FileName, Url, ContentType, ByteLength, Sha256, Root)
-          VALUES (@Id, @FileName, @Url, @ContentType, @ByteLength, @Sha256, @Root);`);
+    statements.push({
+      text: `IF NOT EXISTS (SELECT 1 FROM ${table('MediaFile')} WHERE FileName = @m${index}FileName)
+        INSERT INTO ${table('MediaFile')} (Id, FileName, Url, ContentType, ByteLength, Sha256, Root)
+        VALUES (@m${index}Id, @m${index}FileName, @m${index}Url, @m${index}ContentType, @m${index}ByteLength, @m${index}Sha256, @m${index}Root);`,
+      inputs: [
+        [`m${index}Id`, sql.UniqueIdentifier, fileName.slice(0, 36)],
+        [`m${index}FileName`, sql.NVarChar(80), fileName],
+        [`m${index}Url`, sql.NVarChar(400), url],
+        [`m${index}ContentType`, sql.VarChar(20), contentTypeFor(fileName)],
+        [`m${index}ByteLength`, sql.Int, byteLength],
+        [`m${index}Sha256`, sql.VarBinary(32), sha256],
+        [`m${index}Root`, sql.VarChar(20), root],
+      ],
+    });
+  }
+  await send(tx, statements);
+}
+
+type SqlType = sql.ISqlType | sql.ISqlTypeFactoryWithNoParams;
+type Input = readonly [name: string, type: SqlType, value: unknown];
+type Statement = { text: string; inputs: readonly Input[] };
+
+/** Statements per request. Far below the driver's parameter limit. */
+const STATEMENTS_PER_REQUEST = 150;
+
+/**
+ * Send many statements in one round trip. The database can be far away: one
+ * request costs about 150 ms here, so one request per row made a single 19-row
+ * layout change take more than 2 seconds. Requests still run in the same
+ * transaction, so the write stays all-or-nothing.
+ */
+async function send(tx: sql.Transaction, statements: readonly Statement[]) {
+  for (let start = 0; start < statements.length; start += STATEMENTS_PER_REQUEST) {
+    const request = new sql.Request(tx);
+    const group = statements.slice(start, start + STATEMENTS_PER_REQUEST);
+    for (const statement of group) {
+      for (const [name, type, value] of statement.inputs) request.input(name, type, value);
+    }
+    await request.query(group.map((statement) => statement.text).join('\n'));
   }
 }
 
-async function insertEntry(tx: sql.Transaction, entry: Entry) {
-  await new sql.Request(tx)
-    .input('Id', sql.UniqueIdentifier, entry.id)
-    .input('Kind', sql.VarChar(10), entry.kind)
-    .input('Name', sql.NVarChar(120), (entry.name ?? '').slice(0, 120))
-    .input('ShowName', sql.Bit, entry.kind === 'review' ? entry.showName !== false : null)
-    .input('Email', sql.NVarChar(254), (entry.email ?? '').slice(0, 254))
-    .input('Message', sql.NVarChar(sql.MAX), entry.message ?? '')
-    .input(
-      'PreferredDate',
-      sql.Date,
-      /^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') ? entry.date : null,
-    )
-    .input(
-      'PreferredTime',
-      sql.VarChar(5),
-      /^\d{2}:\d{2}$/.test(entry.time ?? '') ? entry.time : null,
-    )
-    .input('Topic', sql.NVarChar(150), (entry.topic ?? '').slice(0, 150))
-    .input('Status', sql.VarChar(20), (entry.status || 'New').slice(0, 20))
-    .input('Delivery', sql.VarChar(20), (entry.delivery || 'Not applicable').slice(0, 20))
-    .input('CreatedAt', sql.DateTime2(3), new Date(entry.created))
-    .query(`
-      INSERT INTO ${table('Entries')}
-        (Id, Kind, Name, ShowName, Email, Message, PreferredDate, PreferredTime, Topic, Status, Delivery, CreatedAt)
-      VALUES
-        (@Id, @Kind, @Name, @ShowName, @Email, @Message, @PreferredDate, @PreferredTime, @Topic, @Status, @Delivery, @CreatedAt);`);
+/** Record keys whose value differs between the two sides. */
+function changedKeys<T>(before: Record<string, T> | undefined, after: Record<string, T> | undefined) {
+  const old = before ?? {};
+  const next = after ?? {};
+  return [...new Set([...Object.keys(old), ...Object.keys(next)])].filter(
+    (key) => !Object.is(old[key], next[key]) && changed(old[key], next[key]),
+  );
 }
 
 async function persist(tx: sql.Transaction, before: Store, after: Store) {
-  const request = () => new sql.Request(tx);
-
   // Media rows first: the rest reference them by id.
   await syncMedia(tx, after);
 
+  // Unique parameter names across the whole write, so statements can share a request.
+  let params = 0;
+  const param = (type: SqlType, value: unknown) => {
+    const name = `p${params++}`;
+    return { token: `@${name}`, input: [name, type, value] as Input };
+  };
+  const insert = (
+    tableName: string,
+    columns: readonly string[],
+    values: readonly ReturnType<typeof param>[],
+  ): Statement => ({
+    text: `INSERT INTO ${table(tableName)} (${columns.join(', ')}) VALUES (${values.map((v) => v.token).join(', ')});`,
+    inputs: values.map((v) => v.input),
+  });
+  const remove = (
+    tableName: string,
+    column: string,
+    values: readonly unknown[],
+    type: SqlType,
+  ): Statement => {
+    const all = values.map((value) => param(type, value));
+    return {
+      text: `DELETE FROM ${table(tableName)} WHERE [${column}] IN (${all.map((v) => v.token).join(', ')});`,
+      inputs: all.map((v) => v.input),
+    };
+  };
+
   if (changed(before.entries, after.entries)) {
-    await request().query(`DELETE FROM ${table('Entries')};`);
-    for (const entry of after.entries) await insertEntry(tx, entry);
+    const statements: Statement[] = [{ text: `DELETE FROM ${table('Entries')};`, inputs: [] }];
+    for (const entry of after.entries) {
+      statements.push(
+        insert(
+          'Entries',
+          [
+            'Id',
+            'Kind',
+            'Name',
+            'ShowName',
+            'Email',
+            'Message',
+            'PreferredDate',
+            'PreferredTime',
+            'Topic',
+            'Status',
+            'Delivery',
+            'CreatedAt',
+          ],
+          [
+            param(sql.UniqueIdentifier, entry.id),
+            param(sql.VarChar(10), entry.kind),
+            param(sql.NVarChar(120), (entry.name ?? '').slice(0, 120)),
+            param(sql.Bit, entry.kind === 'review' ? entry.showName !== false : null),
+            param(sql.NVarChar(254), (entry.email ?? '').slice(0, 254)),
+            param(sql.NVarChar(sql.MAX), entry.message ?? ''),
+            param(
+              sql.Date,
+              /^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') ? entry.date : null,
+            ),
+            param(
+              sql.VarChar(5),
+              /^\d{2}:\d{2}$/.test(entry.time ?? '') ? entry.time : null,
+            ),
+            param(sql.NVarChar(150), (entry.topic ?? '').slice(0, 150)),
+            param(sql.VarChar(20), (entry.status || 'New').slice(0, 20)),
+            param(sql.VarChar(20), (entry.delivery || 'Not applicable').slice(0, 20)),
+            param(sql.DateTime2(3), new Date(entry.created)),
+          ],
+        ),
+      );
+    }
+    await send(tx, statements);
   }
 
   if (changed(before.copy, after.copy)) {
-    await request().query(`DELETE FROM ${table('ContentText')};`);
+    const statements: Statement[] = [{ text: `DELETE FROM ${table('ContentText')};`, inputs: [] }];
     for (const [key, value] of Object.entries(after.copy ?? {})) {
       if (!value) continue;
-      await request()
-        .input('Key', sql.NVarChar(350), key)
-        .input('Value', sql.NVarChar(sql.MAX), value)
-        .query(
-          `INSERT INTO ${table('ContentText')} ([Key], [Value]) VALUES (@Key, @Value);`,
-        );
+      statements.push(
+        insert(
+          'ContentText',
+          ['[Key]', '[Value]'],
+          [param(sql.NVarChar(350), key), param(sql.NVarChar(sql.MAX), value)],
+        ),
+      );
     }
+    await send(tx, statements);
   }
 
   if (changed(before.visualCopy, after.visualCopy)) {
-    await request().query(`DELETE FROM ${table('VisualText')};`);
+    const statements: Statement[] = [{ text: `DELETE FROM ${table('VisualText')};`, inputs: [] }];
     for (const [key, value] of Object.entries(after.visualCopy ?? {})) {
-      await request()
-        .input('Key', sql.NVarChar(350), key)
-        .input('Value', sql.NVarChar(sql.MAX), value)
-        .query(`INSERT INTO ${table('VisualText')} ([Key], [Value]) VALUES (@Key, @Value);`);
+      statements.push(
+        insert(
+          'VisualText',
+          ['[Key]', '[Value]'],
+          [param(sql.NVarChar(350), key), param(sql.NVarChar(sql.MAX), value)],
+        ),
+      );
     }
+    await send(tx, statements);
   }
 
   if (changed(before.media, after.media)) {
-    await request().query(`DELETE FROM ${table('ArtworkMedia')};`);
+    const statements: Statement[] = [{ text: `DELETE FROM ${table('ArtworkMedia')};`, inputs: [] }];
     for (const [slot, reference] of Object.entries(after.media ?? {})) {
       const name = imageRef(reference)?.fileName;
       if (!name) continue;
-      await request()
-        .input('SlotId', sql.VarChar(2), slot)
-        .input('MediaId', sql.UniqueIdentifier, name.slice(0, 36))
-        .query(
-          `INSERT INTO ${table('ArtworkMedia')} (SlotId, MediaId) VALUES (@SlotId, @MediaId);`,
-        );
+      statements.push(
+        insert(
+          'ArtworkMedia',
+          ['SlotId', 'MediaId'],
+          [param(sql.VarChar(2), slot), param(sql.UniqueIdentifier, name.slice(0, 36))],
+        ),
+      );
     }
+    await send(tx, statements);
   }
 
   if (changed(before.visualImages, after.visualImages)) {
-    await request().query(`DELETE FROM ${table('VisualImage')};`);
-    for (const [key, url] of Object.entries(after.visualImages ?? {})) {
-      const name = imageRef(url)?.fileName;
-      if (!name) continue;
-      await request()
-        .input('Key', sql.NVarChar(350), key)
-        .input('MediaId', sql.UniqueIdentifier, name.slice(0, 36))
-        .query(`INSERT INTO ${table('VisualImage')} ([Key], MediaId) VALUES (@Key, @MediaId);`);
+    const oldImages = before.visualImages ?? {};
+    const newImages = after.visualImages ?? {};
+    const keys = changedKeys(oldImages, newImages);
+    if (keys.length) {
+      const statements: Statement[] = [remove('VisualImage', 'Key', keys, sql.NVarChar(350))];
+      for (const key of keys) {
+        const name = imageRef(newImages[key] ?? '')?.fileName;
+        if (!name) continue;
+        statements.push(
+          insert(
+            'VisualImage',
+            ['[Key]', 'MediaId'],
+            [param(sql.NVarChar(350), key), param(sql.UniqueIdentifier, name.slice(0, 36))],
+          ),
+        );
+      }
+      await send(tx, statements);
     }
   }
 
   if (changed(before.galleryPhotos, after.galleryPhotos)) {
-    await request().query(`DELETE FROM ${table('GalleryPhoto')};`);
-    for (const [key, urls] of Object.entries(after.galleryPhotos ?? {})) {
-      let order = 0;
-      for (const url of urls ?? []) {
-        const name = imageRef(url)?.fileName;
-        if (!name) continue;
-        await request()
-          .input('Key', sql.NVarChar(350), key)
-          .input('MediaId', sql.UniqueIdentifier, name.slice(0, 36))
-          .input('SortOrder', sql.Int, order++)
-          .query(
-            `INSERT INTO ${table('GalleryPhoto')} ([Key], MediaId, SortOrder) VALUES (@Key, @MediaId, @SortOrder);`,
+    const oldGallery = before.galleryPhotos ?? {};
+    const newGallery = after.galleryPhotos ?? {};
+    const keys = changedKeys(oldGallery, newGallery);
+    if (keys.length) {
+      const statements: Statement[] = [remove('GalleryPhoto', 'Key', keys, sql.NVarChar(350))];
+      for (const key of keys) {
+        let order = 0;
+        for (const url of newGallery[key] ?? []) {
+          const name = imageRef(url)?.fileName;
+          if (!name) continue;
+          statements.push(
+            insert(
+              'GalleryPhoto',
+              ['[Key]', 'MediaId', 'SortOrder'],
+              [
+                param(sql.NVarChar(350), key),
+                param(sql.UniqueIdentifier, name.slice(0, 36)),
+                param(sql.Int, order++),
+              ],
+            ),
           );
+        }
       }
+      await send(tx, statements);
     }
   }
 
   if (changed(before.removedPhotos, after.removedPhotos)) {
-    await request().query(`DELETE FROM ${table('RemovedPhoto')};`);
-    for (const [key, srcs] of Object.entries(after.removedPhotos ?? {})) {
-      for (const src of srcs ?? []) {
-        await request()
-          .input('Key', sql.NVarChar(350), key)
-          .input('Src', sql.NVarChar(40), String(src).slice(0, 40))
-          .query(`INSERT INTO ${table('RemovedPhoto')} ([Key], Src) VALUES (@Key, @Src);`);
+    const oldRemoved = before.removedPhotos ?? {};
+    const newRemoved = after.removedPhotos ?? {};
+    const keys = changedKeys(oldRemoved, newRemoved);
+    if (keys.length) {
+      const statements: Statement[] = [remove('RemovedPhoto', 'Key', keys, sql.NVarChar(350))];
+      for (const key of keys) {
+        for (const src of newRemoved[key] ?? []) {
+          statements.push(
+            insert(
+              'RemovedPhoto',
+              ['[Key]', 'Src'],
+              [param(sql.NVarChar(350), key), param(sql.NVarChar(40), String(src).slice(0, 40))],
+            ),
+          );
+        }
       }
+      await send(tx, statements);
     }
   }
 
   if (changed(before.restoredPages, after.restoredPages)) {
-    await request().query(`DELETE FROM ${table('RestoredPage')};`);
-    for (const [page, restored] of Object.entries(after.restoredPages ?? {})) {
-      if (!restored) continue;
-      await request()
-        .input('Page', sql.VarChar(40), page)
-        .query(`INSERT INTO ${table('RestoredPage')} (Page) VALUES (@Page);`);
+    const oldPages = before.restoredPages ?? {};
+    const newPages = after.restoredPages ?? {};
+    const pages = changedKeys(oldPages, newPages);
+    if (pages.length) {
+      const statements: Statement[] = [remove('RestoredPage', 'Page', pages, sql.VarChar(40))];
+      for (const page of pages) {
+        if (!newPages[page]) continue;
+        statements.push(insert('RestoredPage', ['Page'], [param(sql.VarChar(40), page)]));
+      }
+      await send(tx, statements);
     }
   }
 
   if (changed(before.layouts, after.layouts)) {
-    await request().query(`DELETE FROM ${table('PageLayoutBlock')};`);
-    for (const [page, blocks] of Object.entries(after.layouts ?? {})) {
-      let order = 0;
-      for (const block of blocks ?? []) {
-        await request()
-          .input('Page', sql.NVarChar(40), page)
-          .input('BlockId', sql.NVarChar(100), block.id)
-          .input('Type', sql.NVarChar(60), block.type)
-          .input('Hidden', sql.Bit, Boolean(block.hidden))
-          .input('SortOrder', sql.Int, order++)
-          .query(`
-            INSERT INTO ${table('PageLayoutBlock')} (Page, BlockId, [Type], Hidden, SortOrder)
-            VALUES (@Page, @BlockId, @Type, @Hidden, @SortOrder);`);
+    const oldLayouts = before.layouts ?? {};
+    const newLayouts = after.layouts ?? {};
+    // Only the pages whose block list changed: a hide or a move touches one page.
+    const pages = changedKeys(oldLayouts, newLayouts);
+    if (pages.length) {
+      const statements: Statement[] = [remove('PageLayoutBlock', 'Page', pages, sql.NVarChar(40))];
+      for (const page of pages) {
+        let order = 0;
+        for (const block of newLayouts[page] ?? []) {
+          statements.push(
+            insert(
+              'PageLayoutBlock',
+              ['Page', 'BlockId', '[Type]', 'Hidden', 'SortOrder'],
+              [
+                param(sql.NVarChar(40), page),
+                param(sql.NVarChar(100), block.id),
+                param(sql.NVarChar(60), block.type),
+                param(sql.Bit, Boolean(block.hidden)),
+                param(sql.Int, order++),
+              ],
+            ),
+          );
+        }
       }
+      await send(tx, statements);
     }
   }
 }
