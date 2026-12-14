@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sql from 'mssql';
+import { describeSafeError } from '../../lib/safe-logging.mjs';
 
 /** web/ - scripts live in web/scripts (or web/scripts/lib). */
 export const WEB_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -101,9 +102,9 @@ export function resolveConnectionString(argv) {
   return value;
 }
 
-/** Safe to print: hides Password/Pwd values. */
-export function redactConnectionString(value) {
-  return String(value).replace(/(password|pwd)\s*=\s*([^;]*)/gi, '$1=***');
+/** Never return connection-string contents, even with individual fields masked. */
+export function redactConnectionString(_value) {
+  return '[connection string redacted]';
 }
 
 /**
@@ -184,23 +185,7 @@ export async function keyCollation(pool, schema) {
  * @returns {string}
  */
 export function describeError(error) {
-  const raw = error instanceof Error ? error.message : String(error);
-  if (/ELOGIN|Login failed/i.test(raw)) {
-    return `${raw}\n  Hint: check the SQL login/password, that the database exists, and that it accepts TCP connections.`;
-  }
-  if (/self[- ]signed|certificate chain|certificate verify/i.test(raw)) {
-    return `${raw}\n  Hint: for a local/dev server append TrustServerCertificate=true (or Encrypt=false) to the connection string.`;
-  }
-  if (/ECONNREFUSED|ESOCKET|ETIMEOUT|Failed to connect|Could not connect/i.test(raw)) {
-    return `${raw}\n  Hint: is SQL Server running, TCP/IP enabled, port 1433 open, and the host/instance name correct?`;
-  }
-  if (/permission|CREATE TABLE|CREATE SCHEMA|denied/i.test(raw)) {
-    return `${raw}\n  Hint: the login needs CREATE TABLE, and CREATE SCHEMA if DB_SCHEMA is not dbo.`;
-  }
-  if (/Incorrect syntax near 'GO'/i.test(raw)) {
-    return `${raw}\n  Hint: the DDL must be split on GO lines; use scripts/db-migrate.mjs rather than pasting it into the driver.`;
-  }
-  return raw;
+  return describeSafeError(error);
 }
 
 // Scripts are run directly (npm run db:migrate), so load web/.env here rather

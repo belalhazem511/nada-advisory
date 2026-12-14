@@ -1,4 +1,5 @@
 import sql from 'mssql';
+import { logSafeError } from '../safe-logging.mjs';
 
 const SCHEMA_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
@@ -32,7 +33,7 @@ export function getPool(): Promise<sql.ConnectionPool> {
   sqlGlobals.__nadaSqlPool ??= sql
     .connect(connectionString())
     .then((pool) => {
-      pool.on('error', (error) => console.error('[sql] pool error:', error.message));
+      pool.on('error', (error) => logSafeError('sql', 'pool', error));
       return pool;
     })
     .catch((error: unknown) => {

@@ -1,3 +1,5 @@
+> **Historical verification note:** This report describes an isolated CSS/markup fixture, not a browser QA run of the integrated Next.js application. It should not be treated as current website or production validation.
+
 # Motion and accent refinement
 
 Base: nada-advisory-theme-refined.zip. No database, API, authentication, assets or dependency changes.

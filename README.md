@@ -34,7 +34,7 @@ Discover a selection of the artwork and exhibition spaces featured throughout th
 - An authenticated visual editor for supported text, images, and page sections.
 - Enquiry and tour request inboxes, with optional email notifications over SMTP.
 - Review moderation: reviews appear publicly only after publication.
-- Local JSON and filesystem storage for content, submissions, and uploaded images.
+- JSON storage for isolated local use or SQL Server persistence, with new image uploads stored in Cloudinary and legacy local media still supported.
 
 ## Technology
 
@@ -75,7 +75,7 @@ The tests exercise API route handlers; they are not browser end-to-end tests. Se
 
 ## Deployment and data
 
-The current implementation stores data on a local filesystem and requires a single Node process, durable writable storage, and backups. It is not suitable as-is for ephemeral or multi-instance hosting. Production deployment also requires HTTPS, security and privacy review, verified email configuration, and browser testing. Earlier documents in `docs/` and `SETUP.md` contain historical plans and version notes; refer to the current implementation and final QA handover for the latest status.
+Local JSON storage is intended for isolated development or a single process with durable writable storage. SQL Server is available for persistent application data; image uploads use Cloudinary, while legacy local media still depends on its configured disk files. Production deployment requires HTTPS, private environment configuration, verified SQL/Cloudinary/SMTP setup as needed, backups, and browser/security/privacy review. See [the current application guide](web/README.md) for setup, architecture, tests, navigation, and known limits. The historical notes in `docs/` and `SETUP.md` are labeled as such.
 
 ## License
 

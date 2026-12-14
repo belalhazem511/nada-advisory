@@ -1,3 +1,5 @@
+> **Historical report:** This document records a prior frontend-refactor branch and its then-current verification. Its branch, commit, file inventory and QA status are not the current integrated `sallam` state. The current source map and validation guidance are in [`web/README.md`](../web/README.md); this report is retained for project history.
+
 # Nada Advisory frontend refactor — final report
 
 Baseline tag: `baseline` (commit `a719cc1`)

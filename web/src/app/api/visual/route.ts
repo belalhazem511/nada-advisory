@@ -1,12 +1,248 @@
-import {NextResponse as R} from 'next/server';
-import {authorized,sameOrigin,change,pruneUnusedMedia,type Store} from '../../../../lib/store';
-import {discardImage,saveImage} from '../../../../lib/media-files';
-import {HOME_DEFAULTS} from '../../../shared/constants/home-layout';
+import { NextResponse as R } from 'next/server';
+import {
+  EDITOR_BODY_LIMIT_BYTES,
+  createRequestDeadline,
+  EDITOR_REQUEST_DEADLINE_MS,
+  isRequestAbort,
+  readJsonObject,
+  RequestBodyError,
+  AuthorizationError,
+  publicActionError,
+} from '../../../../lib/api-guards';
+import {
+  authorized,
+  sameOrigin,
+  changeAuthorized,
+  pruneUnusedMedia,
+  PersistenceUncertainError,
+  AuthStateUnavailableError,
+  SessionAuthorizationError,
+  type Store,
+} from '../../../../lib/store';
+import { discardImage, saveImage } from '../../../../lib/media-files';
+import {
+  ImageValidationBusyError,
+  ImageValidationCancelledError,
+  ImageValidationError,
+  validateImageDataUrl,
+} from '../../../../lib/image-validation';
+import { HOME_DEFAULTS } from '../../../shared/constants/home-layout';
 import types from '../../../../lib/section-types.json';
-import {randomUUID} from 'node:crypto';
-export const runtime='nodejs';
-const pages=['home','about','services','private-gallery-tours','contact'];
-const galleryTypes=new Set(['home-2','home-4','home-6','art-perspectives-3']);
-function validGallery(s:Store,key:string){const [page,id,field,...rest]=key.split('/');if(!pages.includes(page)||field!=='gallery-photos'||rest.length)return false;const type=s.layouts?.[page]?s.layouts[page].find(block=>block.id===id)?.type:id;return !!type&&galleryTypes.has(type)&&(!!s.layouts?.[page]||(page==='home'?HOME_DEFAULTS.includes(type):type.startsWith(page+'-')));}
-const publicData=(s:Store)=>({copy:s.copy,visualCopy:s.visualCopy??{},visualImages:s.visualImages??{},layouts:s.layouts??{},galleryPhotos:s.galleryPhotos??{},removedPhotos:s.removedPhotos??{},restoredPages:s.restoredPages??{},media:s.media??{}});
-export async function POST(req:Request){if(!sameOrigin(req)||!await authorized())return R.json({error:'Sign in required'},{status:403});let pendingImage:string|undefined;const stale:string[]=[];try{const b=await req.json();const out=await change(async s=>{if(b.action==='restore-page'){if(!pages.includes(b.page))throw Error('Invalid page');const prefix=b.page+'/';delete (s.layouts??={})[b.page];for(const key of Object.keys(s.visualImages??={}))if(key.startsWith(prefix))stale.push(s.visualImages![key]);for(const key of Object.keys(s.galleryPhotos??={}))if(key.startsWith(prefix))stale.push(...(s.galleryPhotos![key]??[]));for(const record of [s.visualCopy??={},s.visualImages??={},s.galleryPhotos??={},s.removedPhotos??={}]){for(const key of Object.keys(record))if(key.startsWith(prefix))delete record[key]}(s.restoredPages??={})[b.page]=true;}else if(b.action==='layout'){if(!pages.includes(b.page)||!Array.isArray(b.blocks)||b.blocks.length>50||b.blocks.some((x:unknown)=>{if(!x||typeof x!=='object')return true;const v=x as Record<string,unknown>;return typeof v.id!=='string'||! /^[a-zA-Z0-9_-]{1,100}$/.test(v.id)||typeof v.type!=='string'||!types.includes(v.type)||typeof v.hidden!=='boolean'})||new Set(b.blocks.map((x:{id:string})=>x.id)).size!==b.blocks.length)throw Error('Invalid layout');(s.layouts??={})[b.page]=b.blocks;}else{if(typeof b.key!=='string'||b.key.length>350||! /^[\w./:-]+$/.test(b.key))throw Error('Invalid field');if(b.action==='order'){if(!/^(?:global|(?:home|about|services|art-perspectives|private-gallery-tours|contact)\/[\w-]{1,100})\/order:[\w.-]{1,120}$/.test(b.key)||!Array.isArray(b.items)||b.items.length>100||b.items.some((x:unknown)=>typeof x!=='string'||x.length>120||! /^[\w./:-]+$/.test(x))||new Set(b.items).size!==b.items.length)throw Error('Invalid order');if(b.key==='global/order:navigation'&&(b.items.length!==pages.length||b.items.some((x:string)=>!['/',...pages.filter(p=>p!=='home').map(p=>'/'+p)].includes(x))))throw Error('Invalid navigation');const value=JSON.stringify(b.items);if(value.length>10000)throw Error('Order too long');(s.visualCopy??={})[b.key]=value;}else if(b.action==='text'){if(b.key==='global/site:perspectives-merged-v1'||b.key.includes('/order:'))throw Error('Reserved field');if(typeof b.value!=='string'||b.value.length>10000)throw Error('Invalid text');(s.visualCopy??={})[b.key]=b.value;}else if(b.action==='image'||b.action==='add-gallery-photo'){if(b.action==='add-gallery-photo'&&(!validGallery(s,b.key)||(s.galleryPhotos?.[b.key]?.length??0)>=40))throw Error('Invalid gallery or maximum 40 additional photos reached');const m=typeof b.data==='string'&&b.data.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);if(!m)throw Error('Choose JPEG, PNG or WebP');const buf=Buffer.from(m[2],'base64');if(buf.length>5*1024*1024)throw Error('Maximum 5 MB');const valid=m[1]==='jpeg'?buf[0]===255&&buf[1]===216:m[1]==='png'?buf.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):buf.toString('ascii',0,4)==='RIFF'&&buf.toString('ascii',8,12)==='WEBP';if(!valid)throw Error('Invalid image');const name=randomUUID()+'.'+m[1];const url=await saveImage(name,buf);pendingImage=url;if(b.action==='add-gallery-photo'){((s.galleryPhotos??={})[b.key]??=[]).push(url)}else{const old=(s.visualImages??={})[b.key];if(old)stale.push(old);s.visualImages[b.key]=url;}}else if(b.action==='remove-gallery-photo'){if(!validGallery(s,b.key)||typeof b.src!=='string')throw Error('Invalid gallery');const list=(s.galleryPhotos??={})[b.key]??[];s.galleryPhotos[b.key]=list.filter(src=>src!==b.src);if(list.includes(b.src))stale.push(b.src);if(!list.includes(b.src)){if(!/^\/api\/art\/\d+$/.test(b.src))throw Error("Invalid original photo");const removed=((s.removedPhotos??={})[b.key]??=[]);if(!removed.includes(b.src))removed.push(b.src);}const prefix=b.key.slice(0,-'gallery-photos'.length);for(const key of Object.keys(s.visualImages??{}))if(key.startsWith(prefix)&&key.endsWith('/'+b.src)){const old=s.visualImages![key];if(old)stale.push(old);delete s.visualImages![key]}}else if(b.action==='reset-image'){const old=(s.visualImages??={})[b.key];if(old)stale.push(old);delete s.visualImages![b.key];}else throw Error('Unknown action');}return publicData(s)});if(['image','add-gallery-photo','remove-gallery-photo','reset-image','restore-page'].includes(String(b.action)))try{await pruneUnusedMedia(stale)}catch(e){console.error('[media] cleanup failed:',e instanceof Error?e.message:e)}return R.json(out)}catch(e){if(pendingImage)await discardImage(pendingImage);return R.json({error:e instanceof Error?e.message:'Save failed'},{status:400})}}
+import { randomUUID } from 'node:crypto';
+import { logSafeError } from '../../../../lib/safe-logging.mjs';
+import { OperationBusyError } from '../../../../lib/operation-gate.mjs';
+export const runtime = 'nodejs';
+const pages = ['home', 'about', 'services', 'private-gallery-tours', 'contact'];
+const galleryTypes = new Set(['home-2', 'home-4', 'home-6', 'art-perspectives-3']);
+function validGallery(s: Store, key: string) {
+  const [page, id, field, ...rest] = key.split('/');
+  if (!pages.includes(page) || field !== 'gallery-photos' || rest.length) return false;
+  const type = s.layouts?.[page] ? s.layouts[page].find((block) => block.id === id)?.type : id;
+  return (
+    !!type &&
+    galleryTypes.has(type) &&
+    (!!s.layouts?.[page] ||
+      (page === 'home' ? HOME_DEFAULTS.includes(type) : type.startsWith(page + '-')))
+  );
+}
+const publicData = (s: Store) => ({
+  copy: s.copy,
+  visualCopy: s.visualCopy ?? {},
+  visualImages: s.visualImages ?? {},
+  layouts: s.layouts ?? {},
+  galleryPhotos: s.galleryPhotos ?? {},
+  removedPhotos: s.removedPhotos ?? {},
+  restoredPages: s.restoredPages ?? {},
+  media: s.media ?? {},
+});
+export async function POST(req: Request) {
+  if (!sameOrigin(req) || !(await authorized()))
+    return R.json({ error: 'Sign in required' }, { status: 403 });
+  // Bounds body reading, validation queueing, and the Cloudinary upload. The
+  // store write below is intentionally not abortable once it starts.
+  const deadline = createRequestDeadline(req.signal, EDITOR_REQUEST_DEADLINE_MS);
+  let pendingImage: string | undefined;
+  // Once the store commit succeeds, a later response failure must not delete
+  // an asset that the committed store may already reference.
+  let committed = false;
+  const stale: string[] = [];
+  try {
+    const b = await readJsonObject<Record<string, any>>(req, EDITOR_BODY_LIMIT_BYTES, deadline.signal);
+    const isImageAction = b.action === 'image' || b.action === 'add-gallery-photo';
+    const validatedImage = isImageAction
+      ? await validateImageDataUrl(b.data, deadline.signal)
+      : undefined;
+    // Upload outside the store write lock: cancellable network work must not
+    // hold a SQL transaction or the JSON write queue open.
+    if (isImageAction) {
+      if (!validatedImage) throw new ImageValidationError();
+      const name = randomUUID() + '.' + validatedImage.extension;
+      pendingImage = await saveImage(name, validatedImage.bytes, deadline.signal);
+    }
+    // Upload preparation is outside the write lock and can be lengthy.
+    // Revalidate the durable session version immediately before the write; the
+    // residual revoke-to-commit race is documented.
+    if (!(await authorized())) throw new AuthorizationError(403);
+    const out = await changeAuthorized(async (s) => {
+      if (b.action === 'restore-page') {
+        if (!pages.includes(b.page)) throw Error('Invalid page');
+        const prefix = b.page + '/';
+        delete (s.layouts ??= {})[b.page];
+        for (const key of Object.keys((s.visualImages ??= {})))
+          if (key.startsWith(prefix)) stale.push(s.visualImages![key]);
+        for (const key of Object.keys((s.galleryPhotos ??= {})))
+          if (key.startsWith(prefix)) stale.push(...(s.galleryPhotos![key] ?? []));
+        for (const record of [
+          (s.visualCopy ??= {}),
+          (s.visualImages ??= {}),
+          (s.galleryPhotos ??= {}),
+          (s.removedPhotos ??= {}),
+        ]) {
+          for (const key of Object.keys(record)) if (key.startsWith(prefix)) delete record[key];
+        }
+        (s.restoredPages ??= {})[b.page] = true;
+      } else if (b.action === 'layout') {
+        if (
+          !pages.includes(b.page) ||
+          !Array.isArray(b.blocks) ||
+          b.blocks.length > 50 ||
+          b.blocks.some((x: unknown) => {
+            if (!x || typeof x !== 'object') return true;
+            const v = x as Record<string, unknown>;
+            return (
+              typeof v.id !== 'string' ||
+              !/^[a-zA-Z0-9_-]{1,100}$/.test(v.id) ||
+              typeof v.type !== 'string' ||
+              !types.includes(v.type) ||
+              typeof v.hidden !== 'boolean'
+            );
+          }) ||
+          new Set(b.blocks.map((x: { id: string }) => x.id)).size !== b.blocks.length
+        )
+          throw Error('Invalid layout');
+        (s.layouts ??= {})[b.page] = b.blocks;
+      } else {
+        if (typeof b.key !== 'string' || b.key.length > 350 || !/^[\w./:-]+$/.test(b.key))
+          throw Error('Invalid field');
+        if (b.action === 'order') {
+          if (
+            !/^(?:global|(?:home|about|services|art-perspectives|private-gallery-tours|contact)\/[\w-]{1,100})\/order:[\w.-]{1,120}$/.test(
+              b.key,
+            ) ||
+            !Array.isArray(b.items) ||
+            b.items.length > 100 ||
+            b.items.some(
+              (x: unknown) => typeof x !== 'string' || x.length > 120 || !/^[\w./:-]+$/.test(x),
+            ) ||
+            new Set(b.items).size !== b.items.length
+          )
+            throw Error('Invalid order');
+          if (
+            b.key === 'global/order:navigation' &&
+            (b.items.length !== pages.length ||
+              b.items.some(
+                (x: string) =>
+                  !['/', ...pages.filter((p) => p !== 'home').map((p) => '/' + p)].includes(x),
+              ))
+          )
+            throw Error('Invalid navigation');
+          const value = JSON.stringify(b.items);
+          if (value.length > 10000) throw Error('Order too long');
+          (s.visualCopy ??= {})[b.key] = value;
+        } else if (b.action === 'text') {
+          if (b.key === 'global/site:perspectives-merged-v1' || b.key.includes('/order:'))
+            throw Error('Reserved field');
+          if (typeof b.value !== 'string' || b.value.length > 10000) throw Error('Invalid text');
+          (s.visualCopy ??= {})[b.key] = b.value;
+        } else if (b.action === 'image' || b.action === 'add-gallery-photo') {
+          if (
+            b.action === 'add-gallery-photo' &&
+            (!validGallery(s, b.key) || (s.galleryPhotos?.[b.key]?.length ?? 0) >= 40)
+          )
+            throw Error('Invalid gallery or maximum 40 additional photos reached');
+          if (!pendingImage) throw new ImageValidationError();
+          if (b.action === 'add-gallery-photo') {
+            ((s.galleryPhotos ??= {})[b.key] ??= []).push(pendingImage);
+          } else {
+            const old = (s.visualImages ??= {})[b.key];
+            if (old) stale.push(old);
+            s.visualImages[b.key] = pendingImage;
+          }
+        } else if (b.action === 'remove-gallery-photo') {
+          if (!validGallery(s, b.key) || typeof b.src !== 'string') throw Error('Invalid gallery');
+          const list = (s.galleryPhotos ??= {})[b.key] ?? [];
+          s.galleryPhotos[b.key] = list.filter((src) => src !== b.src);
+          if (list.includes(b.src)) stale.push(b.src);
+          if (!list.includes(b.src)) {
+            if (!/^\/api\/art\/\d+$/.test(b.src)) throw Error('Invalid original photo');
+            const removed = ((s.removedPhotos ??= {})[b.key] ??= []);
+            if (!removed.includes(b.src)) removed.push(b.src);
+          }
+          const prefix = b.key.slice(0, -'gallery-photos'.length);
+          for (const key of Object.keys(s.visualImages ?? {}))
+            if (key.startsWith(prefix) && key.endsWith('/' + b.src)) {
+              const old = s.visualImages![key];
+              if (old) stale.push(old);
+              delete s.visualImages![key];
+            }
+        } else if (b.action === 'reset-image') {
+          const old = (s.visualImages ??= {})[b.key];
+          if (old) stale.push(old);
+          delete s.visualImages![b.key];
+        } else throw Error('Unknown action');
+      }
+      return publicData(s);
+    }, deadline.signal);
+    committed = true;
+    if (
+      [
+        'image',
+        'add-gallery-photo',
+        'remove-gallery-photo',
+        'reset-image',
+        'restore-page',
+      ].includes(String(b.action))
+    )
+      try {
+        await pruneUnusedMedia(stale);
+      } catch (e) {
+        logSafeError('media', 'cleanup', e);
+      }
+    return R.json(out);
+  } catch (e) {
+    // Retain the uploaded asset when a SQL commit outcome is unknown: deleting
+    // it could remove an image that the committed store already references.
+    if (pendingImage && !committed && !(e instanceof PersistenceUncertainError))
+      await discardImage(pendingImage);
+    if (isRequestAbort(e))
+      return R.json(
+        { error: deadline.didTimeOut() ? 'Request timed out' : 'Request cancelled' },
+        { status: 408, headers: { 'Retry-After': '1' } },
+      );
+    if (e instanceof PersistenceUncertainError)
+      return R.json({ error: e.message }, { status: 503 });
+    if (e instanceof AuthorizationError)
+      return R.json({ error: e.message }, { status: e.status });
+    if (e instanceof SessionAuthorizationError)
+      return R.json({ error: 'Sign in required' }, { status: 401 });
+    if (e instanceof AuthStateUnavailableError)
+      return R.json({ error: 'Unable to verify this session. Please try again.' }, { status: 503 });
+    if (e instanceof RequestBodyError) return R.json({ error: e.message }, { status: e.status });
+    if (e instanceof OperationBusyError)
+      return R.json(
+        { error: e.message },
+        { status: 503, headers: { 'Retry-After': String(e.retryAfterSeconds) } },
+      );
+    if (e instanceof ImageValidationBusyError)
+      return R.json(
+        { error: e.message },
+        { status: 503, headers: { 'Retry-After': String(e.retryAfterSeconds) } },
+      );
+    if (e instanceof ImageValidationCancelledError)
+      return R.json({ error: 'Request cancelled' }, { status: 408 });
+    if (e instanceof ImageValidationError) return R.json({ error: e.message }, { status: 400 });
+    return R.json({ error: publicActionError(e, 'Save failed') }, { status: 400 });
+  } finally {
+    deadline.dispose();
+  }
+}

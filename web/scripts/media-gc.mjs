@@ -16,7 +16,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sql from 'mssql';
-import { MEDIA_NAME, mediaDir, mediaRoot } from '../lib/media.mjs';
+import { remoteImageExists } from '../lib/cloudinary.mjs';
+import { logSafeError } from '../lib/safe-logging.mjs';
+import { MEDIA_NAME, mediaDir, mediaRoot, mediaUrl } from '../lib/media.mjs';
 import { connect, describeError, hasFlag, resolveSchema } from './lib/db.mjs';
 
 const HELP = `Usage: node scripts/media-gc.mjs [options]
@@ -57,16 +59,6 @@ function section(title, items, describe) {
   console.log(`\n${title} (${items.length}):`);
   for (const item of items.slice(0, LIMIT)) console.log(`  - ${describe(item)}`);
   if (items.length > LIMIT) console.log(`  ... and ${items.length - LIMIT} more`);
-}
-
-/** HEAD request: does this Cloudinary link still answer? */
-async function remoteExists(url) {
-  try {
-    const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
-    return response.ok;
-  } catch {
-    return false;
-  }
 }
 
 try {
@@ -111,15 +103,23 @@ try {
 
     // --- reconcile ---------------------------------------------------------
     const missing = []; // row without image
+    let unknownRemote = 0;
     const drift = []; // legacy file exists, size/hash differs
     let cloud = 0;
     for (const row of rows) {
       const key = String(row.FileName);
-      const url = String(row.Url ?? '');
+      const url = String(row.Url ?? '').trim();
+      // An imported legacy file can have an absolute MEDIA_URL_BASE URL. Only
+      // the URL derived from this file name is a disk reference; anything else
+      // absolute belongs to a remote provider.
+      const legacyDiskUrl =
+        url === mediaUrl(key, process.env) || url === `/api/visual-media/${key}`;
 
-      if (absolute(url)) {
+      if (!legacyDiskUrl && absolute(url)) {
         cloud += 1;
-        if (!(await remoteExists(url))) missing.push(row);
+        const exists = await remoteImageExists(url);
+        if (exists === false) missing.push(row);
+        else if (exists === null) unknownRemote += 1;
         continue; // no hash for CDN assets
       }
 
@@ -141,6 +141,10 @@ try {
 
     // --- report ------------------------------------------------------------
     section('Rows whose image is gone', missing, (row) => `${row.FileName}  [${row.Root}]  (${row.Url})`);
+    if (unknownRemote)
+      console.log(
+        `\n${unknownRemote} Cloudinary URL(s) could not be verified safely; their rows and assignments were left untouched.`,
+      );
     section('Legacy files with no registry row', orphans, (item) => item.key);
     section(
       'Size or hash drift (legacy files)',
@@ -150,13 +154,14 @@ try {
     );
     section('Unexpected entries (ignored)', unexpected, (item) => item);
 
-    if (!missing.length && !orphans.length && !drift.length) {
+    if (!missing.length && !orphans.length && !drift.length && !unknownRemote) {
       console.log(
         `\nNo issues: ${cloud} Cloudinary link(s) answer, every legacy row has a file, every file has a row, hashes match.`,
       );
     }
 
     // --- actions ------------------------------------------------------------
+    let failedDeletes = 0;
     if (applyFiles && orphans.length) {
       let removed = 0;
       for (const item of orphans) {
@@ -164,10 +169,18 @@ try {
           await fs.unlink(item.file);
           removed += 1;
         } catch (error) {
-          console.error(`  ! could not delete ${item.key}: ${error instanceof Error ? error.message : String(error)}`);
+          if (error?.code === 'ENOENT') {
+            removed += 1; // already gone: the desired end state holds
+            continue;
+          }
+          failedDeletes += 1;
+          logSafeError('media-gc', 'delete orphan file', error);
         }
       }
-      console.log(`\nDeleted ${removed} unreferenced legacy file(s).`);
+      console.log(
+        `\nDeleted ${removed} unreferenced legacy file(s).` +
+          (failedDeletes ? ` ${failedDeletes} deletion(s) failed and remain for review.` : ''),
+      );
     } else if (!applyFiles && orphans.length) {
       console.log('\nFiles are untouched. Re-run with --apply to delete the unreferenced files above.');
     }
@@ -193,12 +206,13 @@ try {
       console.log('\nRows are untouched. Re-run with --delete-missing-rows to remove them and their assignments.');
     }
 
-    const remainingOrphans = applyFiles ? 0 : orphans.length;
+    const remainingOrphans = applyFiles ? failedDeletes : orphans.length;
     const remainingMissing = deleteRows ? 0 : missing.length;
-    const issues = remainingMissing + remainingOrphans + drift.length;
+    const issues = remainingMissing + remainingOrphans + drift.length + unknownRemote;
     console.log(
       `\nSummary: ${rows.length} row(s) checked (${cloud} Cloudinary); ${remainingOrphans} orphan file(s), ` +
-        `${remainingMissing} missing image(s), ${drift.length} drifted file(s) -> ${issues} remaining issue(s).`,
+        `${remainingMissing} missing image(s), ${unknownRemote} unverified remote image(s), ` +
+        `${drift.length} drifted file(s) -> ${issues} remaining issue(s).`,
     );
     if (strict && issues) process.exitCode = 2;
   } finally {

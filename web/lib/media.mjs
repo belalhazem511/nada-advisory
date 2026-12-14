@@ -11,7 +11,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 // <uuid>.<ext> - the GUID is the MediaFile.Id, the extension is the format.
-export const MEDIA_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpeg|png|webp)$/;
+export const MEDIA_NAME =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpeg|png|webp)$/;
 
 const MEDIA_DIR = 'media';
 const MIME_BY_EXT = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
@@ -66,6 +67,30 @@ export function extForMime(mime) {
   return ext;
 }
 
+/** Reject malformed or non-canonical base64 before Buffer's permissive decoder. */
+export function isCanonicalBase64(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
+  const unpadded = value.replace(/=+$/, '');
+  const padding = value.length - unpadded.length;
+  const remainder = unpadded.length % 4;
+  if (remainder === 1) return false;
+  const expectedPadding = (4 - remainder) % 4;
+  if (padding !== 0 && padding !== expectedPadding) return false;
+  if (remainder === 2)
+    return (
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(unpadded.at(-1)) %
+        16 ===
+      0
+    );
+  if (remainder === 3)
+    return (
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(unpadded.at(-1)) %
+        4 ===
+      0
+    );
+  return true;
+}
+
 /**
  * Resolved path for one file. Rejects bad names and any path that would escape
  * the media folder.
@@ -87,7 +112,8 @@ export function mediaPath(fileName, env = process.env) {
  * @returns {string}
  */
 export function mediaUrl(fileName, env = process.env) {
-  const base = typeof env.MEDIA_URL_BASE === 'string' ? env.MEDIA_URL_BASE.trim().replace(/\/+$/, '') : '';
+  const base =
+    typeof env.MEDIA_URL_BASE === 'string' ? env.MEDIA_URL_BASE.trim().replace(/\/+$/, '') : '';
   return `${base}/api/visual-media/${assertMediaName(fileName)}`;
 }
 

@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write",
-    "test": "node tests/api-smoke.cjs && node tests/media-lifecycle.cjs",
+    "test": "node tests/api-smoke.cjs && node tests/session-revocation.cjs && node tests/media-lifecycle.cjs && node tests/media-safety.cjs && node tests/provider-error-safety.cjs && node tests/image-validation.cjs && node tests/resource-limits.cjs && node tests/sql-media-cleanup.cjs && node tests/database-integrity.cjs && node tests/import-preflight.cjs && node tests/seo-metadata.cjs && node tests/api-hardening.cjs && node tests/csp-security.cjs && node tests/editor-order.cjs && node tests/merge-perspectives.cjs && node tests/smooth-scroll.cjs && node tests/batch6.cjs && node tests/batch6-maintenance.cjs",
     "test:media": "node tests/media-lifecycle.cjs",
     "test:behavior": "node tests/behavior.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
@@ -26,7 +26,8 @@
     "next": "16.5.0",
     "nodemailer": "^10.6.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.5.1",
