@@ -17,6 +17,32 @@ IF SCHEMA_ID(N'${SCHEMA}') IS NULL
 GO
 
 -- -----------------------------------------------------------------------------
+-- Single-owner authentication state. The random initial version ensures a
+-- restored pre-feature database cannot accidentally match a newly issued token.
+-- Re-running this migration never resets an existing version.
+-- -----------------------------------------------------------------------------
+IF OBJECT_ID(N'${SCHEMA}.AuthState', N'U') IS NULL
+CREATE TABLE ${SCHEMA}.AuthState (
+  Id             tinyint      NOT NULL CONSTRAINT PK_AuthState PRIMARY KEY,
+  SessionVersion bigint       NOT NULL,
+  UpdatedAt      datetime2(3) NOT NULL CONSTRAINT DF_AuthState_UpdatedAt DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT CK_AuthState_Singleton CHECK (Id = 1),
+  CONSTRAINT CK_AuthState_SessionVersion CHECK (SessionVersion >= 0)
+);
+GO
+
+IF NOT EXISTS (
+  SELECT 1 FROM ${SCHEMA}.AuthState WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1
+)
+BEGIN
+  DECLARE @InitialSessionVersion bigint =
+    CONVERT(bigint, CRYPT_GEN_RANDOM(8)) & CAST(0x7FFFFFFFFFFFFFFF AS bigint);
+  INSERT INTO ${SCHEMA}.AuthState (Id, SessionVersion, UpdatedAt)
+  VALUES (1, @InitialSessionVersion, SYSUTCDATETIME());
+END;
+GO
+
+-- -----------------------------------------------------------------------------
 -- Submissions: contact enquiries, tour requests and reviews in one table.
 -- The application models these as a single Entry[] discriminated by Kind.
 -- -----------------------------------------------------------------------------

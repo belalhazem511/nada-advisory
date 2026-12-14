@@ -12,6 +12,7 @@ export declare function mediaDir(env?: NodeJS.ProcessEnv): string;
 export declare function assertMediaName(fileName: string): string;
 export declare function contentTypeFor(fileName: string): string;
 export declare function extForMime(mime: string): 'jpeg' | 'png' | 'webp';
+export declare function isCanonicalBase64(value: string): boolean;
 export declare function mediaPath(fileName: string, env?: NodeJS.ProcessEnv): string;
 export declare function mediaUrl(fileName: string, env?: NodeJS.ProcessEnv): string;
 export declare function ensureMediaRoot(env?: NodeJS.ProcessEnv): Promise<void>;

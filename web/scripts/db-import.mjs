@@ -8,12 +8,25 @@
 //
 // Files are written before the transaction commits, so a failed import can
 // leave unreferenced files behind (never a row pointing at a missing file).
-import { randomUUID } from 'node:crypto';
+//
+// JSON authentication state (authState / authStateInitialized) is recognized
+// and ignored. The destination keeps its own AuthState row, so this is not an
+// authentication-state recovery tool. Restoring an older database backup
+// requires advancing AuthState or rotating the signing secret before traffic
+// resumes; see web/README.md.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sql from 'mssql';
-import { MEDIA_NAME, contentTypeFor, ensureMediaRoot, mediaRoot, mediaUrl, writeMedia } from '../lib/media.mjs';
+import { MEDIA_NAME, contentTypeFor, ensureMediaRoot, mediaPath, mediaRoot, mediaUrl } from '../lib/media.mjs';
 import { WEB_ROOT, arg, connect, describeError, hasFlag, resolveSchema, tableInventory } from './lib/db.mjs';
+import {
+  afterImportPreflight,
+  hasDuplicateJsonObjectKeys,
+  ImportPreflightError,
+  importableStore,
+  writeImportedMedia,
+} from './lib/import-preflight.mjs';
 
 const HELP = `Usage: node scripts/db-import.mjs [options]
 
@@ -35,22 +48,15 @@ const dryRun = hasFlag(argv, 'dry-run');
 const force = hasFlag(argv, 'force');
 const schema = resolveSchema(argv);
 const T = (table) => `${schema}.${table}`;
-const sourceDir = path.resolve(arg(argv, 'dir') ?? process.env.NADA_DATA_DIR ?? path.join(WEB_ROOT, '.nada-data'));
-
-const KIND_STATUS = {
-  contact: ['New', 'In progress', 'Resolved'],
-  tour: ['New', 'Contacted', 'Confirmed', 'Declined', 'Cancelled'],
-  review: ['Pending', 'Published', 'Rejected', 'Draft'],
-};
-const DELIVERIES = ['Pending', 'Sent', 'Failed', 'Not configured', 'Not applicable'];
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// An empty NADA_DATA_DIR (as shipped in .env.example) is not a request to read
+// the current working directory; it means "use the web default".
+const configuredDir = [arg(argv, 'dir'), process.env.NADA_DATA_DIR]
+  .map((value) => (typeof value === 'string' ? value.trim() : ''))
+  .find(Boolean);
+const sourceDir = path.resolve(configuredDir || path.join(WEB_ROOT, '.nada-data'));
 
 const objectOf = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 const arrayOf = (value) => (Array.isArray(value) ? value : []);
-const clip = (value, max) => {
-  const text = typeof value === 'string' ? value : value == null ? '' : String(value);
-  return text.length > max ? text.slice(0, max) : text;
-};
 
 // ---------------------------------------------------------------------------
 // Source
@@ -71,8 +77,15 @@ async function loadStoreFile() {
     throw error;
   }
   try {
+    if (hasDuplicateJsonObjectKeys(raw)) {
+      throw new Error('store.json contains duplicate object keys; no data was imported.');
+    }
     return JSON.parse(raw);
-  } catch {
+  } catch (error) {
+    if (error?.message === 'store.json contains duplicate object keys; no data was imported.') throw error;
+    if (error?.message === 'duplicate_json_key') {
+      throw new Error('store.json contains duplicate object keys; no data was imported.');
+    }
     throw new Error(`${file} is not valid JSON.`);
   }
 }
@@ -80,36 +93,31 @@ async function loadStoreFile() {
 // ---------------------------------------------------------------------------
 // Plan
 // ---------------------------------------------------------------------------
-async function buildPlan(store) {
-  const warnings = [];
-  const missingFiles = [];
+async function buildPlan(store, mediaHashes) {
   const media = new Map(); // fileName -> row
   const stagedCache = new Map(); // `${root}/${originalName}` -> fileName | null
 
   async function stage(root, rawReference) {
-    const original = path.basename(String(rawReference ?? '').trim().split('?')[0]);
-    if (!original) return null;
+    const original = path.basename(String(rawReference ?? '').trim().split(/[?#]/, 1)[0]);
+    if (!original || !MEDIA_NAME.test(original)) throw new Error('Import preflight became stale: media reference changed.');
     const cacheKey = `${root}/${original}`;
     if (stagedCache.has(cacheKey)) return stagedCache.get(cacheKey);
 
     const source = path.join(sourceDir, 'media', original);
     let size;
     try {
-      const stat = await fs.stat(source);
-      if (!stat.isFile()) throw new Error('not a regular file');
+      const stat = await fs.lstat(source);
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('not a regular file');
+      const resolvedSource = await fs.realpath(source);
+      if (path.dirname(resolvedSource) !== await fs.realpath(path.join(sourceDir, 'media'))) {
+        throw new Error('source path outside media directory');
+      }
       size = stat.size;
     } catch {
-      missingFiles.push(`${root}/${original}`);
-      stagedCache.set(cacheKey, null);
-      return null;
+      throw new Error('Import preflight became stale: a referenced media file is unavailable.');
     }
 
-    let fileName = original;
-    if (!MEDIA_NAME.test(fileName)) {
-      const ext = path.extname(original).slice(1).toLowerCase();
-      fileName = `${randomUUID()}.${['jpeg', 'png', 'webp'].includes(ext) ? ext : 'webp'}`;
-      warnings.push(`Renamed "${original}" -> "${fileName}" (not a GUID file name).`);
-    }
+    const fileName = original;
 
     stagedCache.set(cacheKey, fileName);
 
@@ -125,52 +133,34 @@ async function buildPlan(store) {
         byteLength: size,
         root,
         sourcePath: source,
+        expectedSha256: mediaHashes.get(fileName),
       });
-    } else if (existing.root !== root) {
-      warnings.push(
-        `"${fileName}" is referenced as both ${existing.root} and ${root}; keeping ${existing.root} as its provenance (one registry row per file).`,
-      );
     }
     return fileName;
   }
 
   // --- submissions ---------------------------------------------------------
   const entries = [];
-  arrayOf(store.entries).forEach((entry, index) => {
-    const kind = entry?.kind;
-    if (!KIND_STATUS[kind]) {
-      warnings.push(`Skipped entry #${index}: unknown kind "${String(kind)}".`);
-      return;
-    }
-    const id = typeof entry.id === 'string' && GUID.test(entry.id) ? entry.id : randomUUID();
-    if (id !== entry.id) warnings.push(`Entry #${index} had no valid GUID; assigned ${id}.`);
-
-    const status = KIND_STATUS[kind].includes(entry.status) ? entry.status : KIND_STATUS[kind][0];
-    if (status !== entry.status) {
-      warnings.push(`Entry ${id}: status "${String(entry.status)}" invalid for ${kind}; used "${status}".`);
-    }
-
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') ? entry.date : null;
-    if (entry.date && !date) warnings.push(`Entry ${id}: dropped unparseable date "${entry.date}".`);
-    const time = /^\d{2}:\d{2}$/.test(entry.time ?? '') ? entry.time : null;
-    if (entry.time && !time) warnings.push(`Entry ${id}: dropped unparseable time "${entry.time}".`);
-
-    const created = new Date(entry.created ?? '');
-    if (Number.isNaN(created.getTime())) warnings.push(`Entry ${id}: invalid created timestamp; using now.`);
+  arrayOf(store.entries).forEach((entry) => {
+    const kind = entry.kind;
+    const id = entry.id;
+    const date = entry.date || null;
+    const time = entry.time || null;
+    const created = new Date(entry.created);
 
     entries.push({
       id,
       kind,
-      name: clip(entry.name, 120),
-      showName: kind === 'review' ? (typeof entry.showName === 'boolean' ? entry.showName : true) : null,
-      email: clip(entry.email, 254),
-      message: clip(entry.message, 4_000_000),
+      name: entry.name,
+      showName: kind === 'review' ? (entry.showName === undefined ? true : entry.showName) : null,
+      email: entry.email,
+      message: entry.message,
       date,
       time,
-      topic: clip(entry.topic, 150),
-      status,
-      delivery: DELIVERIES.includes(entry.delivery) ? entry.delivery : 'Not applicable',
-      createdAt: Number.isNaN(created.getTime()) ? new Date() : created,
+      topic: entry.topic,
+      status: entry.status,
+      delivery: entry.delivery,
+      createdAt: created,
     });
   });
 
@@ -178,11 +168,7 @@ async function buildPlan(store) {
   function textRows(source, label) {
     const rows = [];
     for (const [key, value] of Object.entries(objectOf(source))) {
-      if (typeof value !== 'string' || value === '') continue;
-      if (key.length > 350) {
-        warnings.push(`${label}: skipped key longer than 350 chars ("${key.slice(0, 40)}...").`);
-        continue;
-      }
+      if (typeof value !== 'string') throw new Error(`Import preflight became stale: ${label} data changed.`);
       rows.push({ key, value });
     }
     return rows;
@@ -193,78 +179,52 @@ async function buildPlan(store) {
   // --- images --------------------------------------------------------------
   const artwork = [];
   for (const [slot, fileName] of Object.entries(objectOf(store.media))) {
-    if (!/^([1-9]|1[0-9])$/.test(slot)) {
-      warnings.push(`media: skipped invalid artwork slot "${slot}".`);
-      continue;
-    }
     const staged = await stage('artwork', fileName);
     if (staged) artwork.push({ slot, fileName: staged });
-    else warnings.push(`media: slot ${slot} -> "${String(fileName)}" has no file in ${path.join(sourceDir, 'media')}.`);
   }
 
   const gallery = [];
   for (const [key, urls] of Object.entries(objectOf(store.galleryPhotos))) {
-    if (key.length > 350) {
-      warnings.push(`galleryPhotos: skipped key longer than 350 chars.`);
-      continue;
-    }
     let order = 0;
     for (const url of arrayOf(urls)) {
       const staged = await stage('uploads', url);
       if (staged) gallery.push({ key, fileName: staged, order: order++ });
-      else warnings.push(`galleryPhotos[${key}]: missing file for "${String(url)}".`);
+      else throw new Error('Import preflight became stale: a gallery media reference changed.');
     }
   }
 
   const visualImages = [];
   for (const [key, url] of Object.entries(objectOf(store.visualImages))) {
-    if (key.length > 350) {
-      warnings.push('visualImages: skipped key longer than 350 chars.');
-      continue;
-    }
     const staged = await stage('uploads', url);
     if (staged) visualImages.push({ key, fileName: staged });
-    else warnings.push(`visualImages[${key}]: missing file for "${String(url)}".`);
+    else throw new Error('Import preflight became stale: a visual media reference changed.');
   }
 
   // --- removal flags -------------------------------------------------------
   const removedPhotos = [];
   for (const [key, srcs] of Object.entries(objectOf(store.removedPhotos))) {
-    if (key.length > 350) {
-      warnings.push('removedPhotos: skipped key longer than 350 chars.');
-      continue;
-    }
     for (const src of arrayOf(srcs)) {
-      if (typeof src !== 'string' || !src) continue;
-      removedPhotos.push({ key, src: clip(src, 40) });
+      if (typeof src !== 'string') throw new Error('Import preflight became stale: removed photo data changed.');
+      removedPhotos.push({ key, src });
     }
   }
 
   const restoredPages = Object.entries(objectOf(store.restoredPages))
     .filter(([, value]) => value === true)
-    .map(([page]) => ({ page: clip(page, 40) }));
+    .map(([page]) => ({ page }));
 
   // --- layouts -------------------------------------------------------------
   const layoutBlocks = [];
   const layoutPages = [];
   for (const [page, blocks] of Object.entries(objectOf(store.layouts))) {
-    if (page.length > 40) {
-      warnings.push(`layouts: skipped page name longer than 40 chars ("${page.slice(0, 30)}...").`);
-      continue;
-    }
-    const list = arrayOf(blocks).slice(0, 50);
-    if (arrayOf(blocks).length > 50) warnings.push(`layouts[${page}]: kept the first 50 of ${blocks.length} blocks.`);
+    const list = arrayOf(blocks);
     let order = 0;
     for (const block of list) {
-      if (!block || typeof block.id !== 'string' || !block.id || block.id.length > 100 || typeof block.type !== 'string') {
-        warnings.push(`layouts[${page}]: skipped an invalid block.`);
-        continue;
-      }
       layoutBlocks.push({
         page,
         blockId: block.id,
-        type: clip(block.type, 60),
-        hidden: block.hidden === true,
+        type: block.type,
+        hidden: block.hidden,
         order: order++,
       });
     }
@@ -283,8 +243,6 @@ async function buildPlan(store) {
     layoutBlocks,
     layoutPages: [...new Set(layoutPages)],
     media: [...media.values()],
-    missingFiles,
-    warnings,
   };
 }
 
@@ -314,7 +272,9 @@ async function apply(plan) {
   const pool = await connect(argv);
   try {
     const before = await tableInventory(pool, schema);
-    const populated = before.filter((table) => table.rows > 0);
+    // Migrations seed the singleton AuthState row. It is authentication state,
+    // never imported, so it must not make a fresh database look populated.
+    const populated = before.filter((table) => table.rows > 0 && table.name !== 'AuthState');
     if (populated.length && !force) {
       throw new Error(
         `Target tables already contain data: ${populated.map((table) => `${table.name}(${table.rows})`).join(', ')}.\n` +
@@ -328,11 +288,18 @@ async function apply(plan) {
     const tx = new sql.Transaction(pool);
     await tx.begin();
     const request = () => new sql.Request(tx);
+    let newlyCopiedMedia = 0;
+    let commitAttempted = false;
     try {
       for (const row of plan.media) {
-        // Copy inside the transaction, then register the hashed bytes.
+        // Never overwrite an existing asset: another database row may reference it.
         const bytes = await fs.readFile(row.sourcePath);
-        const stored = await writeMedia(row.fileName, bytes, process.env);
+        const sourceHash = createHash('sha256').update(bytes).digest('hex');
+        if (sourceHash !== row.expectedSha256) {
+          throw new Error('Import source media changed after preflight; no database changes were committed.');
+        }
+        const stored = await writeImportedMedia(row.fileName, bytes, process.env);
+        if (stored.created) newlyCopiedMedia += 1;
         await request()
           .input('Id', sql.UniqueIdentifier, row.id)
           .input('FileName', sql.NVarChar(80), row.fileName)
@@ -444,6 +411,19 @@ async function apply(plan) {
         await request()
           .input('Page', sql.NVarChar(40), page)
           .query(`DELETE FROM ${T('PageLayoutBlock')} WHERE Page = @Page;`);
+        // A page with zero blocks needs a marker row: no rows would mean
+        // "restore the defaults", not "the owner saved an empty layout".
+        if (!plan.layoutBlocks.some((block) => block.page === page)) {
+          await request()
+            .input('Page', sql.NVarChar(40), page)
+            .input('BlockId', sql.NVarChar(100), '')
+            .input('Type', sql.NVarChar(60), '')
+            .input('Hidden', sql.Bit, false)
+            .input('SortOrder', sql.Int, 0)
+            .query(`
+              INSERT INTO ${T('PageLayoutBlock')} (Page, BlockId, [Type], Hidden, SortOrder)
+              VALUES (@Page, @BlockId, @Type, @Hidden, @SortOrder);`);
+        }
       }
       for (const row of plan.layoutBlocks) {
         await request()
@@ -458,9 +438,27 @@ async function apply(plan) {
       }
       console.log(`PageLayoutBlock: ${plan.layoutBlocks.length} row(s) across ${plan.layoutPages.length} page(s).`);
 
+      // A lost commit acknowledgement is not evidence of a rollback. Keep the
+      // copied files and report the outcome as unknown instead of claiming that
+      // either commit or rollback succeeded.
+      commitAttempted = true;
       await tx.commit();
     } catch (error) {
-      await tx.rollback().catch(() => {});
+      if (!commitAttempted) {
+        await tx.rollback().catch(() => {});
+        if (newlyCopiedMedia) {
+          console.error(
+            `SQL transaction rolled back; ${newlyCopiedMedia} imported media file(s) remain for recovery. ` +
+              'The source dataset was preserved; review media references before any cleanup.',
+          );
+        }
+      } else {
+        console.error(
+          `\nSQL commit outcome unknown; no rollback is assumed. ` +
+            `${newlyCopiedMedia} imported media file(s) were copied before the commit and were left in place ` +
+            'for recovery. Check MediaFile references before any cleanup.',
+        );
+      }
       throw error;
     }
 
@@ -498,16 +496,6 @@ function report(plan) {
   console.log(`PageLayoutBlock  ${plan.layoutBlocks.length} across ${plan.layoutPages.length} page(s)`);
   console.log(`MediaFile        ${plan.media.length}  (uploads ${uploads}, artwork ${artworkRows}, ${(bytes / 1024 / 1024).toFixed(2)} MB)`);
 
-  if (plan.missingFiles.length) {
-    console.log(`\nMissing media files (skipped, ${plan.missingFiles.length}):`);
-    for (const item of plan.missingFiles.slice(0, 20)) console.log(`  - ${item}`);
-    if (plan.missingFiles.length > 20) console.log(`  ... and ${plan.missingFiles.length - 20} more`);
-  }
-  if (plan.warnings.length) {
-    console.log(`\nWarnings (${plan.warnings.length}):`);
-    for (const item of plan.warnings.slice(0, 30)) console.log(`  - ${item}`);
-    if (plan.warnings.length > 30) console.log(`  ... and ${plan.warnings.length - 30} more`);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -515,7 +503,11 @@ function report(plan) {
 // ---------------------------------------------------------------------------
 try {
   const store = await loadStoreFile();
-  const plan = await buildPlan(store);
+  const plan = await afterImportPreflight(
+    store,
+    { sourceMediaDir: path.join(sourceDir, 'media'), targetEnv: process.env },
+    (mediaHashes) => buildPlan(importableStore(store), mediaHashes),
+  );
   report(plan);
   if (dryRun) {
     console.log('\nDry run: no files written, no database connection opened.');
@@ -524,6 +516,7 @@ try {
     await apply(plan);
   }
 } catch (error) {
-  console.error(`\nImport failed.\n${describeError(error)}`);
+  const diagnostic = error instanceof ImportPreflightError ? error.message : describeError(error);
+  console.error(`\nImport failed.\n${diagnostic}`);
   process.exitCode = 1;
 }

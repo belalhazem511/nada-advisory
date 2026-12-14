@@ -1,6 +1,8 @@
+> **Current architecture:** The integrated application is in `web/` and uses the Next.js App Router. `web/src/app` owns routes and API handlers; `web/src/features` owns page sections and feature UI; `web/src/shared` owns reusable components, contexts, types and utilities; `web/src/services` contains browser API clients; `web/lib` contains server-side storage, authentication, integrations and SQL code. JSON is available for local development, SQL Server for persistent records, and Cloudinary for new image uploads. See [`web/README.md`](../web/README.md) for the current source map and configuration. The proposal below is a historical design draft, not the running architecture.
+
 # Nada Advisory Website Architecture
 
-## Project Overview
+## Historical project proposal (superseded in parts)
 Complete luxury art advisory website built as a digital exhibition catalogue. Combines editorial design with functional content management.
 
 ## Technology Stack

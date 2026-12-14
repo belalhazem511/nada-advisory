@@ -4,6 +4,7 @@ out/
 build/
 coverage/
 .nada-data/
+.media/
 .env*
 !.env.example
 *.tsbuildinfo

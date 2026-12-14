@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Typecheck, test, and build
+    name: Typecheck, lint, test, and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -43,6 +43,9 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
 
       - name: Test
         run: npm test

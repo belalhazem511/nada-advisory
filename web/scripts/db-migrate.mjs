@@ -12,8 +12,6 @@ import {
   hasFlag,
   keyCollation,
   readDdl,
-  redactConnectionString,
-  resolveConnectionString,
   resolveSchema,
   splitBatches,
   tableInventory,
@@ -55,8 +53,7 @@ try {
     process.exit(0);
   }
 
-  const connectionString = resolveConnectionString(argv);
-  console.log(`Connecting to ${redactConnectionString(connectionString)}`);
+  console.log('Connecting to the configured SQL Server.');
   const pool = await connect(argv);
 
   try {

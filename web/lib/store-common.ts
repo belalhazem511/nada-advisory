@@ -1,9 +1,11 @@
 // Storage-independent parts of the store: types, admin session cookie and email.
 // Shared by both drivers so auth behaves identically whichever one is active.
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
-import { cookies } from 'next/headers';
 import { createTransport, type Transporter } from 'nodemailer';
+import { SITE_URL } from '../src/config/env.public';
 import { buildEmail } from './email-template';
+import { logSafeError } from './safe-logging.mjs';
+import { getProcessOperationGate, OperationBusyError } from './operation-gate.mjs';
 
 export type EntryKind = 'contact' | 'tour' | 'review';
 export type Entry = {
@@ -25,6 +27,9 @@ export type Store = {
   entries: Entry[];
   copy: Record<string, string>;
   media: Record<string, string>;
+  authState?: { sessionVersion: string };
+  /** Sticky JSON-driver marker distinguishing a legacy store from lost auth state. */
+  authStateInitialized?: true;
   galleryPhotos?: Record<string, string[]>;
   removedPhotos?: Record<string, string[]>;
   restoredPages?: Record<string, boolean>;
@@ -32,6 +37,57 @@ export type Store = {
   visualImages?: Record<string, string>;
   layouts?: Record<string, Block[]>;
 };
+
+export type PublicVisualData = Pick<
+  Required<Store>,
+  | 'copy'
+  | 'visualCopy'
+  | 'visualImages'
+  | 'layouts'
+  | 'galleryPhotos'
+  | 'removedPhotos'
+  | 'restoredPages'
+  | 'media'
+>;
+
+/** Keep hidden and removed section data out of public page payloads. */
+export function publicVisualData(store: Store): PublicVisualData {
+  const visibleBlocks = new Map(
+    Object.entries(store.layouts ?? {}).map(([page, blocks]) => [
+      page,
+      new Set(blocks.filter((block) => !block.hidden).map((block) => block.id)),
+    ]),
+  );
+  const isPublicScope = (key: string) => {
+    const pageEnd = key.indexOf('/');
+    if (pageEnd < 0) return true;
+    const pageBlocks = visibleBlocks.get(key.slice(0, pageEnd));
+    if (!pageBlocks) return true;
+    const blockEnd = key.indexOf('/', pageEnd + 1);
+    if (blockEnd < 0) return true;
+    return pageBlocks.has(key.slice(pageEnd + 1, blockEnd));
+  };
+  const visibleRecords = <T,>(record: Record<string, T> | undefined) =>
+    Object.fromEntries(
+      Object.entries(record ?? {}).filter(([key]) => isPublicScope(key)),
+    );
+
+  return {
+    copy: store.copy ?? {},
+    visualCopy: visibleRecords(store.visualCopy),
+    visualImages: visibleRecords(store.visualImages),
+    layouts: Object.fromEntries(
+      Object.entries(store.layouts ?? {}).map(([page, blocks]) => [
+        page,
+        blocks.filter((block) => !block.hidden),
+      ]),
+    ),
+    galleryPhotos: visibleRecords(store.galleryPhotos),
+    removedPhotos: visibleRecords(store.removedPhotos),
+    restoredPages: store.restoredPages ?? {},
+    media: store.media ?? {},
+  };
+}
 
 export function equal(a: string, b: string) {
   const x = Buffer.from(a);
@@ -50,34 +106,135 @@ export function configured() {
   );
 }
 
-export function session() {
-  const body = String(Date.now() + 8 * 3600000) + '.' + randomUUID();
+const MAX_SESSION_VERSION = BigInt('9223372036854775807');
+const SESSION_VERSION_RE = /^(0|[1-9]\d{0,18})$/;
+
+export class AuthStateUnavailableError extends Error {
+  constructor() {
+    super('Authentication state is unavailable');
+    this.name = 'AuthStateUnavailableError';
+  }
+}
+
+/** A validly signed session was revoked before its protected write committed. */
+export class SessionAuthorizationError extends Error {
+  constructor() {
+    super('Sign in required');
+    this.name = 'SessionAuthorizationError';
+  }
+}
+
+/**
+ * Raised when a SQL commit attempt failed in a way that cannot prove whether
+ * the server applied the transaction. Routes must retain any already-uploaded
+ * asset in this case instead of deleting an image that may now be referenced.
+ */
+export class PersistenceUncertainError extends Error {
+  constructor(cause?: unknown) {
+    super('The save result could not be confirmed.');
+    this.name = 'PersistenceUncertainError';
+    if (cause !== undefined) (this as { cause?: unknown }).cause = cause;
+  }
+}
+
+function validSessionVersion(version: string): boolean {
+  if (!SESSION_VERSION_RE.test(version)) return false;
+  try {
+    return BigInt(version) <= MAX_SESSION_VERSION;
+  } catch {
+    return false;
+  }
+}
+
+/** Sign a versioned eight-hour admin token; only its HMAC, nonce and version are stored by the client. */
+export function createSessionToken(sessionVersion: string) {
+  if (!validSessionVersion(sessionVersion)) throw new AuthStateUnavailableError();
+  const body = `${Date.now() + 8 * 3600000}.${randomUUID()}.${sessionVersion}`;
   return body + '.' + sign(body);
 }
 
-export async function authorized() {
-  if (!configured()) return false;
-  const value = (await cookies()).get('nada_admin')?.value || '';
-  const [expiry, nonce, mac] = value.split('.');
-  if (!expiry || !nonce || !mac) return false;
+/** Return a token's authenticated session version, or null for any invalid token. */
+export function verifiedSessionVersion(value: string): string | null {
+  const parts = value.split('.');
+  if (parts.length !== 4) return null;
+  const [expiry, nonce, version, mac] = parts;
+  if (
+    !/^[1-9]\d{0,15}$/.test(expiry) ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce) ||
+    !validSessionVersion(version) ||
+    !/^[0-9a-f]{64}$/i.test(mac)
+  )
+    return null;
   const exp = Number(expiry);
-  if (!Number.isFinite(exp) || exp <= Date.now()) return false;
-  return equal(mac, sign(expiry + '.' + nonce));
+  if (!Number.isSafeInteger(exp) || exp <= Date.now()) return null;
+  return equal(mac, sign(`${expiry}.${nonce}.${version}`)) ? version : null;
+}
+
+const LOOPBACK_HOST = (hostname: string) => {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '::1' || /^127\./.test(host);
+};
+
+function expectedOrigin(req: Request): URL | null {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  try {
+    if (configured) {
+      const url = new URL(configured);
+      if (
+        (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+        url.username ||
+        url.password ||
+        url.pathname !== '/' ||
+        url.search ||
+        url.hash ||
+        (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')
+      )
+        return null;
+      return new URL(url.origin);
+    }
+
+    // Local development can use its loopback request origin when no public
+    // origin is configured. Production uses the same approved fallback as SEO.
+    const requestUrl = new URL(req.url);
+    if (process.env.NODE_ENV !== 'production' && LOOPBACK_HOST(requestUrl.hostname))
+      return new URL(requestUrl.origin);
+    const fallback = new URL(SITE_URL);
+    if (fallback.protocol !== 'https:' || fallback.username || fallback.password) return null;
+    return fallback;
+  } catch {
+    return null;
+  }
+}
+
+function requestHostMatches(req: Request, expected: URL): boolean {
+  const host = req.headers.get('host')?.trim();
+  if (!host || /[,\s/@?#\\]/.test(host)) return false;
+  try {
+    const parsed = new URL(`${expected.protocol}//${host}`);
+    return !parsed.username && !parsed.password && parsed.host === expected.host;
+  } catch {
+    return false;
+  }
 }
 
 export function sameOrigin(req: Request) {
+  const expected = expectedOrigin(req);
+  if (!expected || !requestHostMatches(req, expected)) return false;
+
   const origin = req.headers.get('origin');
-  const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host');
-  if (origin) {
+  if (origin !== null) {
     try {
-      return !!host && new URL(origin).host === host;
+      const parsed = new URL(origin);
+      // Origin headers serialize to an origin, not a URL with path or userinfo.
+      return !parsed.username && !parsed.password && parsed.origin === origin && parsed.origin === expected.origin;
     } catch {
       return false;
     }
   }
-  const secFetch = req.headers.get('sec-fetch-site');
-  if (secFetch) return secFetch === 'same-origin';
-  return false;
+
+  // Fetch Metadata is a browser-controlled fallback only when the configured
+  // application host also matches. Forwarded host/proto headers are ignored.
+  return req.headers.get('sec-fetch-site') === 'same-origin';
 }
 
 type SmtpConfig = {
@@ -109,6 +266,7 @@ function smtpConfig(): SmtpConfig | null {
 }
 
 let transport: { key: string; client: Transporter } | null = null;
+const smtpGate = getProcessOperationGate('smtp-notifications', 2, 4);
 
 function smtpClient(config: SmtpConfig) {
   const key = `${config.host}:${config.port}:${config.secure}:${config.user}:${config.from}`;
@@ -177,20 +335,26 @@ export async function notify(e: Entry) {
   }
   try {
     const mail = buildEmail(e, adminUrl());
-    await smtpClient(config).sendMail({
-      // A display name and a bare X-Mailer are small but real spam-score inputs.
-      from: { name: 'Nada Advisory Website', address: config.from },
-      to: config.to,
-      replyTo: e.email ? { name: e.name, address: e.email } : undefined,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-      xMailer: false,
-      headers: { 'X-Nada-Request-Id': e.id },
-    });
+    const release = await smtpGate.acquire();
+    try {
+      await smtpClient(config).sendMail({
+        // A display name and a bare X-Mailer are small but real spam-score inputs.
+        from: { name: 'Nada Advisory Website', address: config.from },
+        to: config.to,
+        replyTo: e.email ? { name: e.name, address: e.email } : undefined,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        xMailer: false,
+        headers: { 'X-Nada-Request-Id': e.id },
+      });
+    } finally {
+      release();
+    }
     return 'Sent';
   } catch (error) {
-    console.error('[notify] SMTP send failed:', error instanceof Error ? error.message : error);
+    if (!(error instanceof OperationBusyError)) logSafeError('notify', 'SMTP send', error);
+    else logSafeError('notify', 'SMTP capacity', error);
     return 'Failed';
   }
 }

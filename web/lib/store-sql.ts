@@ -21,20 +21,21 @@ import sql from 'mssql';
 import { getPool, schemaName } from './db/pool';
 import { contentTypeFor, mediaPath, mediaUrl } from './media.mjs';
 import { remoteImageSize } from './cloudinary.mjs';
-import { removeImage } from './media-files';
+import { validateSqlStore } from './store-sql-validation';
 import type { Block, Entry, EntryKind, Store } from './store-common';
+import { PersistenceUncertainError, SessionAuthorizationError } from './store-common';
+import { getProcessOperationGate, OperationCancelledError } from './operation-gate.mjs';
 
 const empty = (): Store => ({ entries: [], copy: {}, media: {} });
-
+// SQL writes already serialize on sp_getapplock; avoid borrowing many local
+// pool connections just to wait for that same process-wide write lock.
+const localWriteGate = getProcessOperationGate('sql-store-writes', 1, 8);
 
 /**
- * Remove registry rows that no assignment points at any more, together with
- * their images (a Cloudinary asset, or a file from the old disk layout). Called
- * after a successful image save/replace/remove so a replacement does not leave
- * the old photo behind. A row whose image cannot be deleted is kept, so
- * `npm run db:gc` still reports it instead of losing track. Only rows are
- * considered: an image uploaded by a change that never committed has no row yet
- * and is not touched.
+ * Inspect unreferenced registry rows without deleting their images. A reference
+ * can be added after orphan selection; coordinating a remote delete safely
+ * requires durable pending-deletion state or an equivalent write barrier.
+ * Retain the assets and registry rows until that coordination exists.
  */
 export async function pruneMedia(): Promise<string[]> {
   const pool = await getPool();
@@ -45,24 +46,70 @@ export async function pruneMedia(): Promise<string[]> {
         AND NOT EXISTS (SELECT 1 FROM ${table('GalleryPhoto')} g WHERE g.MediaId = m.Id)
         AND NOT EXISTS (SELECT 1 FROM ${table('ArtworkMedia')} a WHERE a.MediaId = m.Id);`)
   ).recordset;
-  const removed: string[] = [];
-  for (const row of rows) {
-    const fileName = String(row.FileName);
-    try {
-      await removeImage(String(row.Url || fileName));
-    } catch (error) {
-      console.error('[media] could not delete', fileName, error instanceof Error ? error.message : error);
-      continue;
-    }
-    await new sql.Request(pool)
-      .input('Id', sql.UniqueIdentifier, row.Id)
-      .query(`DELETE FROM ${table('MediaFile')} WHERE Id = @Id;`);
-    removed.push(fileName);
-  }
-  return removed;
+  if (rows.length)
+    console.warn(
+      `[media] deferred automatic deletion for ${rows.length} unreferenced registry row(s); assets and records were retained`,
+    );
+  return [];
 }
 
 const table = (name: string) => `${schemaName()}.${name}`;
+
+const SESSION_VERSION_RE = /^(0|[1-9]\d{0,18})$/;
+const MAX_SESSION_VERSION = BigInt('9223372036854775807');
+
+function parseSessionVersion(value: unknown): string {
+  const version = String(value ?? '');
+  if (!SESSION_VERSION_RE.test(version) || BigInt(version) > MAX_SESSION_VERSION)
+    throw new Error('Authentication state is missing or invalid.');
+  return version;
+}
+
+/** Read the shared SQL singleton on every authorization check; never cache it per process. */
+export async function getSessionVersion(): Promise<string> {
+  const result = await (await getPool())
+    .request()
+    .query(`SELECT CONVERT(varchar(20), SessionVersion) AS SessionVersion FROM ${table('AuthState')} WHERE Id = 1;`);
+  if (result.recordset.length !== 1)
+    throw new Error('Authentication state is missing or invalid.');
+  return parseSessionVersion(result.recordset[0].SessionVersion);
+}
+
+/** Revoke sessions in the same lock order as protected store writes. */
+export async function revokeSessions(): Promise<void> {
+  const release = await localWriteGate.acquire();
+  try {
+    const tx = new sql.Transaction(await getPool());
+    await tx.begin();
+    try {
+      // All store mutations take the application lock before touching
+      // AuthState. Keeping logout in that order makes revocation and writes
+      // linearizable across processes and avoids lock-order deadlocks.
+      await new sql.Request(tx).query(`
+        DECLARE @lock int;
+        EXEC @lock = sp_getapplock @Resource = N'nada:store', @LockMode = N'Exclusive',
+                                   @LockOwner = N'Transaction', @LockTimeout = 10000;
+        IF @lock < 0 THROW 50100, 'Could not lock the store; try again.', 1;`);
+      const result = await new sql.Request(tx).query(`
+        UPDATE ${table('AuthState')}
+        SET SessionVersion = SessionVersion + CONVERT(bigint, 1), UpdatedAt = SYSUTCDATETIME()
+        OUTPUT CONVERT(varchar(20), inserted.SessionVersion) AS SessionVersion
+        WHERE Id = 1;`);
+      if (result.recordset.length !== 1) throw new Error('Authentication state is missing or invalid.');
+      parseSessionVersion(result.recordset[0].SessionVersion);
+      try {
+        await tx.commit();
+      } catch (commitError) {
+        throw new PersistenceUncertainError(commitError);
+      }
+    } catch (error) {
+      await tx.rollback().catch(() => {});
+      throw error;
+    }
+  } finally {
+    release();
+  }
+}
 
 type Row = Record<string, any>;
 
@@ -160,6 +207,12 @@ async function load(tx?: sql.Transaction): Promise<Store> {
   const layouts: Record<string, Block[]> = {};
   for (const row of layoutRows) {
     const page = String(row.Page);
+    // An empty block list is persisted as one sentinel row. A page with no
+    // rows means "not customized"; a sentinel means "explicitly empty".
+    if (String(row.BlockId) === '') {
+      layouts[page] = [];
+      continue;
+    }
     (layouts[page] ??= []).push({
       id: String(row.BlockId),
       type: String(row.Type),
@@ -177,27 +230,70 @@ export function read(): Promise<Store> {
   return load();
 }
 
-export function change<T>(fn: (s: Store) => T | Promise<T>): Promise<T> {
+export function change<T>(
+  fn: (s: Store) => T | Promise<T>,
+  signal?: AbortSignal,
+  expectedSessionVersion?: string,
+): Promise<T> {
   return (async () => {
-    const pool = await getPool();
-    const tx = new sql.Transaction(pool);
-    await tx.begin();
+    if (signal?.aborted) throw new OperationCancelledError();
+    // Only the wait for local capacity is cancellable. Once the transaction is
+    // open, a later abort is ignored so an accepted write finishes atomically.
+    const release = await localWriteGate.acquire(signal);
     try {
-      await new sql.Request(tx).query(`
-        DECLARE @lock int;
-        EXEC @lock = sp_getapplock @Resource = N'nada:store', @LockMode = N'Exclusive',
-                                   @LockOwner = N'Transaction', @LockTimeout = 10000;
-        IF @lock < 0 THROW 50100, 'Could not lock the store; try again.', 1;`);
+      if (signal?.aborted) throw new OperationCancelledError();
+      const pool = await getPool();
+      // getPool() can wait on a shared connection pool. An abort during that
+      // wait must not open a transaction that the caller already abandoned.
+      if (signal?.aborted) throw new OperationCancelledError();
+      const tx = new sql.Transaction(pool);
+      await tx.begin();
+      try {
+        // @LockTimeout bounds how long sp_getapplock waits to acquire the
+        // cross-instance store lock. It is not a deadline for the transaction's
+        // own reads and writes, which may legitimately run longer.
+        await new sql.Request(tx).query(`
+          DECLARE @lock int;
+          EXEC @lock = sp_getapplock @Resource = N'nada:store', @LockMode = N'Exclusive',
+                                     @LockOwner = N'Transaction', @LockTimeout = 10000;
+          IF @lock < 0 THROW 50100, 'Could not lock the store; try again.', 1;`);
 
-      const before = await load(tx);
-      const draft: Store = structuredClone(before);
-      const result = await fn(draft);
-      await persist(tx, before, draft);
-      await tx.commit();
-      return result;
-    } catch (error) {
-      await tx.rollback().catch(() => {});
-      throw error;
+        if (expectedSessionVersion !== undefined) {
+          // Lock the singleton row through commit. Logout updates this same row,
+          // so a protected write and revocation have a clear serial order.
+          let currentVersion: string;
+          try {
+            const auth = await new sql.Request(tx).query(`
+              SELECT CONVERT(varchar(20), SessionVersion) AS SessionVersion
+              FROM ${table('AuthState')} WITH (UPDLOCK, HOLDLOCK)
+              WHERE Id = 1;`);
+            if (auth.recordset.length !== 1) throw new Error('Missing authentication state.');
+            currentVersion = parseSessionVersion(auth.recordset[0].SessionVersion);
+          } catch {
+            throw new Error('Authentication state is unavailable.');
+          }
+          if (currentVersion !== expectedSessionVersion) throw new SessionAuthorizationError();
+        }
+
+        const before = await load(tx);
+        const draft: Store = structuredClone(before);
+        const result = await fn(draft);
+        validateSqlStore(draft);
+        await persist(tx, before, draft);
+        try {
+          await tx.commit();
+        } catch (commitError) {
+          // The server may have applied the transaction even if the commit
+          // response was lost. Callers must keep any uploaded media asset.
+          throw new PersistenceUncertainError(commitError);
+        }
+        return result;
+      } catch (error) {
+        await tx.rollback().catch(() => {});
+        throw error;
+      }
+    } finally {
+      release();
     }
   })();
 }
@@ -214,14 +310,18 @@ const absolute = (value: string) => /^https?:\/\//i.test(value);
  * into `.jpg`). Only the GUID identifies the image, so the file name always
  * uses `.jpeg` for `.jpg`, which is what MEDIA_NAME and the schema allow.
  */
-const MEDIA_REF = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpe?g|png|webp)$/i;
+const MEDIA_REF =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpe?g|png|webp)$/i;
 function imageRef(reference: string): { fileName: string; url: string } | null {
   const value = String(reference || '').trim();
   const match = (value.split('/').pop() ?? '').match(MEDIA_REF);
   if (!match) return null;
   const ext = match[2].toLowerCase() === 'jpg' ? 'jpeg' : match[2].toLowerCase();
   const fileName = `${match[1].toLowerCase()}.${ext}`;
-  return { fileName, url: absolute(value) ? value : mediaUrl(fileName) };
+  const url = absolute(value) ? value : mediaUrl(fileName);
+  if (url.length > 400)
+    throw new Error('Invalid store data: media URL exceeds the SQL limit of 400 characters.');
+  return { fileName, url };
 }
 
 /** Register any newly referenced images before rows that point at them. */
@@ -309,7 +409,10 @@ async function send(tx: sql.Transaction, statements: readonly Statement[]) {
 }
 
 /** Record keys whose value differs between the two sides. */
-function changedKeys<T>(before: Record<string, T> | undefined, after: Record<string, T> | undefined) {
+function changedKeys<T>(
+  before: Record<string, T> | undefined,
+  after: Record<string, T> | undefined,
+) {
   const old = before ?? {};
   const next = after ?? {};
   return [...new Set([...Object.keys(old), ...Object.keys(next)])].filter(
@@ -371,21 +474,15 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
           [
             param(sql.UniqueIdentifier, entry.id),
             param(sql.VarChar(10), entry.kind),
-            param(sql.NVarChar(120), (entry.name ?? '').slice(0, 120)),
+            param(sql.NVarChar(120), entry.name),
             param(sql.Bit, entry.kind === 'review' ? entry.showName !== false : null),
-            param(sql.NVarChar(254), (entry.email ?? '').slice(0, 254)),
+            param(sql.NVarChar(254), entry.email),
             param(sql.NVarChar(sql.MAX), entry.message ?? ''),
-            param(
-              sql.Date,
-              /^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '') ? entry.date : null,
-            ),
-            param(
-              sql.VarChar(5),
-              /^\d{2}:\d{2}$/.test(entry.time ?? '') ? entry.time : null,
-            ),
-            param(sql.NVarChar(150), (entry.topic ?? '').slice(0, 150)),
-            param(sql.VarChar(20), (entry.status || 'New').slice(0, 20)),
-            param(sql.VarChar(20), (entry.delivery || 'Not applicable').slice(0, 20)),
+            param(sql.Date, entry.date || null),
+            param(sql.VarChar(5), entry.time || null),
+            param(sql.NVarChar(150), entry.topic),
+            param(sql.VarChar(20), entry.status || 'New'),
+            param(sql.VarChar(20), entry.delivery || 'Not applicable'),
             param(sql.DateTime2(3), new Date(entry.created)),
           ],
         ),
@@ -397,7 +494,6 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
   if (changed(before.copy, after.copy)) {
     const statements: Statement[] = [{ text: `DELETE FROM ${table('ContentText')};`, inputs: [] }];
     for (const [key, value] of Object.entries(after.copy ?? {})) {
-      if (!value) continue;
       statements.push(
         insert(
           'ContentText',
@@ -427,7 +523,8 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
     const statements: Statement[] = [{ text: `DELETE FROM ${table('ArtworkMedia')};`, inputs: [] }];
     for (const [slot, reference] of Object.entries(after.media ?? {})) {
       const name = imageRef(reference)?.fileName;
-      if (!name) continue;
+      if (!name)
+        throw new Error(`Invalid store data: media[${slot}] is not a supported image reference.`);
       statements.push(
         insert(
           'ArtworkMedia',
@@ -446,8 +543,14 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
     if (keys.length) {
       const statements: Statement[] = [remove('VisualImage', 'Key', keys, sql.NVarChar(350))];
       for (const key of keys) {
-        const name = imageRef(newImages[key] ?? '')?.fileName;
-        if (!name) continue;
+        // Deleted keys only need the DELETE above; requiring a replacement
+        // image here made every image removal fail validation.
+        if (!newImages[key]) continue;
+        const name = imageRef(newImages[key])?.fileName;
+        if (!name)
+          throw new Error(
+            `Invalid store data: visualImages[${key}] is not a supported image reference.`,
+          );
         statements.push(
           insert(
             'VisualImage',
@@ -470,7 +573,10 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
         let order = 0;
         for (const url of newGallery[key] ?? []) {
           const name = imageRef(url)?.fileName;
-          if (!name) continue;
+          if (!name)
+            throw new Error(
+              `Invalid store data: galleryPhotos[${key}] contains an unsupported image reference.`,
+            );
           statements.push(
             insert(
               'GalleryPhoto',
@@ -500,7 +606,7 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
             insert(
               'RemovedPhoto',
               ['[Key]', 'Src'],
-              [param(sql.NVarChar(350), key), param(sql.NVarChar(40), String(src).slice(0, 40))],
+              [param(sql.NVarChar(350), key), param(sql.NVarChar(40), src)],
             ),
           );
         }
@@ -531,8 +637,30 @@ async function persist(tx: sql.Transaction, before: Store, after: Store) {
     if (pages.length) {
       const statements: Statement[] = [remove('PageLayoutBlock', 'Page', pages, sql.NVarChar(40))];
       for (const page of pages) {
+        // A removed page (restore) only needs the DELETE above. A page that is
+        // still present with zero blocks needs an explicit empty marker.
+        if (!(page in newLayouts)) continue;
+        const blocks = newLayouts[page] ?? [];
+        if (!blocks.length) {
+          // Preserve an explicitly saved empty page. Without a row, the next
+          // read would treat the page as untouched and restore its defaults.
+          statements.push(
+            insert(
+              'PageLayoutBlock',
+              ['Page', 'BlockId', '[Type]', 'Hidden', 'SortOrder'],
+              [
+                param(sql.NVarChar(40), page),
+                param(sql.NVarChar(100), ''),
+                param(sql.NVarChar(60), ''),
+                param(sql.Bit, false),
+                param(sql.Int, 0),
+              ],
+            ),
+          );
+          continue;
+        }
         let order = 0;
-        for (const block of newLayouts[page] ?? []) {
+        for (const block of blocks) {
           statements.push(
             insert(
               'PageLayoutBlock',

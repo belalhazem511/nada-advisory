@@ -1,17 +1,44 @@
 // Uploaded photos live on Cloudinary. SQL Server stores only the returned link,
 // so nothing here writes to the server disk and it works on Vercel.
 import { contentTypeFor, deleteMedia } from './media.mjs';
-import { destroyCloudImage, isCloudinaryUrl, uploadCloudImage } from './cloudinary.mjs';
+import {
+  CloudinaryBusyError,
+  destroyCloudImage,
+  isCloudinaryUrl,
+  uploadCloudImage,
+} from './cloudinary.mjs';
+import { logSafeError } from './safe-logging.mjs';
 
 /**
  * Upload one image and return its public CDN link.
  * Throws a clear error when Cloudinary is not configured or refuses the file.
  */
-export async function saveImage(fileName: string, bytes: Buffer): Promise<string> {
+export async function saveImage(
+  fileName: string,
+  bytes: Buffer,
+  signal?: AbortSignal,
+): Promise<string> {
   try {
-    const uploaded = await uploadCloudImage(fileName, bytes, contentTypeFor(fileName));
+    const uploaded = await uploadCloudImage(
+      fileName,
+      bytes,
+      contentTypeFor(fileName),
+      process.env,
+      signal,
+    );
     return uploaded.url;
   } catch (error) {
+    if (error instanceof CloudinaryBusyError) throw error;
+    // A client disconnect or the request deadline must stay a 408, not become a
+    // generic provider error. Route handlers map these names to HTTP 408.
+    if (
+      error instanceof Error &&
+      (error.name === 'AbortError' ||
+        error.name === 'TimeoutError' ||
+        error.name === 'RequestTimeoutError' ||
+        error.name === 'OperationCancelledError')
+    )
+      throw error;
     const message = error instanceof Error ? error.message : String(error);
     if (/not configured/i.test(message)) {
       throw new Error(`${message} Photos cannot be stored without it.`);
@@ -36,11 +63,7 @@ export async function discardImage(reference: string): Promise<void> {
   try {
     await removeImage(reference);
   } catch (error) {
-    console.error(
-      '[media] could not remove',
-      reference,
-      error instanceof Error ? error.message : error,
-    );
+    logSafeError('media', 'discard image', error);
   }
 }
 

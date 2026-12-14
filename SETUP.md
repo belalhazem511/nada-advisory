@@ -1,3 +1,5 @@
+> **Current setup:** Use [`web/README.md`](web/README.md) for the integrated Next.js application, JSON/SQL Server storage, Cloudinary, SMTP, admin configuration, current tests, CI, deployment and backup guidance. The V8–V11 instructions below are retained as historical release notes; statements about PostgreSQL/Supabase or filesystem-only storage do not describe the current integrated implementation.
+
 # Nada Advisory V8 — local functional release
 
 Based on V7.4. No new npm dependencies. Original public design, logo and motion retained. Forms now save real records; admin supports review moderation, inboxes, editable registered text and replacement of the 19 existing art slots.
