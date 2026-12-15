@@ -65,18 +65,72 @@ function parseSessionVersion(value: unknown): string {
   return version;
 }
 
+const AUTH_STATE_SELECT = () =>
+  `SELECT CONVERT(varchar(20), SessionVersion) AS SessionVersion FROM ${table('AuthState')} WHERE Id = 1;`;
+
+/**
+ * Idempotent self-heal for deployments where the AuthState migration has not
+ * been applied yet. Creates only the missing AuthState table/row with a random
+ * initial version and never resets an existing version, preserving revocation.
+ */
+async function ensureAuthState(): Promise<void> {
+  const schema = schemaName();
+  await (await getPool()).request().query(`
+    IF OBJECT_ID(N'${schema}.AuthState', N'U') IS NULL
+    BEGIN
+      CREATE TABLE ${table('AuthState')} (
+        Id             tinyint      NOT NULL CONSTRAINT PK_AuthState PRIMARY KEY,
+        SessionVersion bigint       NOT NULL,
+        UpdatedAt      datetime2(3) NOT NULL CONSTRAINT DF_AuthState_UpdatedAt DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT CK_AuthState_Singleton CHECK (Id = 1),
+        CONSTRAINT CK_AuthState_SessionVersion CHECK (SessionVersion >= 0)
+      );
+    END;
+    IF NOT EXISTS (
+      SELECT 1 FROM ${table('AuthState')} WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1
+    )
+    BEGIN
+      DECLARE @InitialSessionVersion bigint =
+        CONVERT(bigint, CRYPT_GEN_RANDOM(8)) & CAST(0x7FFFFFFFFFFFFFFF AS bigint);
+      INSERT INTO ${table('AuthState')} (Id, SessionVersion, UpdatedAt)
+      VALUES (1, @InitialSessionVersion, SYSUTCDATETIME());
+    END;`);
+}
+
 /** Read the shared SQL singleton on every authorization check; never cache it per process. */
 export async function getSessionVersion(): Promise<string> {
-  const result = await (await getPool())
-    .request()
-    .query(`SELECT CONVERT(varchar(20), SessionVersion) AS SessionVersion FROM ${table('AuthState')} WHERE Id = 1;`);
-  if (result.recordset.length !== 1)
-    throw new Error('Authentication state is missing or invalid.');
+  const read = async () => (await getPool()).request().query(AUTH_STATE_SELECT());
+  let result;
+  try {
+    result = await read();
+  } catch (error) {
+    // Missing table (migration not applied) or transient schema issue: attempt a
+    // bounded, idempotent AuthState initialization before failing closed.
+    try {
+      await ensureAuthState();
+    } catch {
+      throw error;
+    }
+    try {
+      result = await read();
+    } catch {
+      throw error;
+    }
+  }
+  if (result.recordset.length !== 1) {
+    try {
+      await ensureAuthState();
+    } catch (ensureError) {
+      throw new Error('Authentication state is missing or invalid.');
+    }
+    result = await read();
+    if (result.recordset.length !== 1)
+      throw new Error('Authentication state is missing or invalid.');
+  }
   return parseSessionVersion(result.recordset[0].SessionVersion);
 }
 
-/** Revoke sessions in the same lock order as protected store writes. */
-export async function revokeSessions(): Promise<void> {
+async function revokeSessionsOnce(): Promise<void> {
   const release = await localWriteGate.acquire();
   try {
     const tx = new sql.Transaction(await getPool());
@@ -108,6 +162,23 @@ export async function revokeSessions(): Promise<void> {
     }
   } finally {
     release();
+  }
+}
+
+/** Revoke sessions in the same lock order as protected store writes. */
+export async function revokeSessions(): Promise<void> {
+  try {
+    await revokeSessionsOnce();
+  } catch (error) {
+    if (error instanceof PersistenceUncertainError) throw error;
+    // If AuthState is missing (migration not applied), initialize it and retry
+    // once so logout can be acknowledged only after revocation actually commits.
+    try {
+      await ensureAuthState();
+      await revokeSessionsOnce();
+    } catch {
+      throw error;
+    }
   }
 }
 

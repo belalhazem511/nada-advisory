@@ -4,6 +4,7 @@
 //
 //   BASE_URL=http://127.0.0.1:3100 ADMIN_PASSWORD=... node tests/behavior.mjs
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 
 function adminPassword() {
@@ -24,8 +25,15 @@ const add = (k, v) =>
   out.push({ k, v: typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 300) : v });
 
 const requests = [];
-const browser = await chromium.launch();
+const browser = await chromium.launch(
+  process.env.PW_EXECUTABLE_PATH
+    ? { executablePath: process.env.PW_EXECUTABLE_PATH }
+    : process.env.PW_CHANNEL
+      ? { channel: process.env.PW_CHANNEL }
+      : { channel: 'msedge' },
+);
 const context = await browser.newContext({
+  ignoreHTTPSErrors: process.env.AUTH_QA === '1',
   viewport: { width: 1280, height: 900 },
   reducedMotion: 'reduce',
 });
@@ -91,6 +99,35 @@ async function submitContact(responseBody, status) {
 }
 
 try {
+  if (process.env.AUTH_QA === '1') {
+    const api = BASE + '/api/admin';
+    assert.equal((await context.request.get(api)).status(), 401);
+    assert.equal((await context.request.post(api, { headers: { Origin: 'https://untrusted.example' }, data: { action: 'login', password: PASSWORD } })).status(), 403);
+    assert.equal((await context.request.post(api, { headers: { Origin: BASE }, data: { action: 'login', password: 'incorrect' } })).status(), 401);
+    await page.goto(BASE + '/admin');
+    await page.locator('input[type=password]').fill(PASSWORD);
+    const loginResponse = page.waitForResponse(r => r.url() === api && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    assert.equal((await loginResponse).status(), 200);
+    await page.getByRole('heading', { name: 'Your website at a glance' }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/admin');
+    const cookie = (await context.cookies()).find(c => c.name === 'nada_admin');
+    assert.ok(cookie);
+    assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict' && cookie.path === '/');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Your website at a glance' }).waitFor();
+    assert.equal((await context.request.get(api)).status(), 200);
+    await page.goto(BASE + '/admin/reviews');
+    await page.locator('.owner-review-filters').waitFor();
+    assert.equal(new URL(page.url()).pathname, '/admin/reviews');
+    await page.goto(BASE + '/admin');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.waitForURL(BASE + '/');
+    assert.equal((await context.request.get(api)).status(), 401);
+    await context.addCookies([cookie]);
+    assert.equal((await context.request.get(api)).status(), 401);
+    console.log('PASS production browser login, redirect, secure cookie, refresh, reviews, API, logout and revoked replay');
+  } else {
   add('tour.success', await submitTour({ ok: true }, 200));
   add('tour.serverError', await submitTour({ error: 'Server said no' }, 500));
   add('contact.fallbackError', await submitContact({}, 500));
@@ -112,7 +149,9 @@ try {
   await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
   await page.fill('input[type="password"]', PASSWORD);
   await page.click('button[type="submit"], .owner-primary');
-  await page.waitForTimeout(1200);
+  await page.waitForURL('**/admin');
+  await page.getByRole('heading', { name: 'Your website at a glance' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/admin');
   add('admin.afterLoginPath', new URL(page.url()).pathname);
 
   await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
@@ -320,7 +359,9 @@ try {
   }
   add('editor.postedVisualSave', requests.some((r) => r.path === '/api/visual' && r.method === 'POST'));
   await page.unroute('**/api/visual');
+  }
 } catch (error) {
+  process.exitCode = 1;
   add('harness.error', String(error).slice(0, 300));
 } finally {
   await browser.close();

@@ -139,6 +139,11 @@ async function run() {
       const makeRequest = (headers) =>
         new Request('https://nada.example.test/api/test', { method: 'POST', headers });
       try {
+        assert.equal(sameOrigin(new Request('http://127.0.0.1:3444/api/admin', {
+          method: 'POST', headers: { origin: 'https://nada.example.test', host: 'nada.example.test' },
+        })), true, 'reverse-proxy internal request URL does not replace configured trust');
+        assert.equal(sameOrigin(makeRequest({ origin: 'https://alias.vercel.app', host: 'alias.vercel.app' })), false,
+          'an unconfigured deployment alias is not automatically trusted');
         assert.equal(
           sameOrigin(
             makeRequest({ origin: 'https://nada.example.test', host: 'nada.example.test' }),

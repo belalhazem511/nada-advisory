@@ -248,6 +248,14 @@ async function runSqlChecks() {
         statements.push(statement);
         if (unavailable) throw new Error('synthetic SQL connection failure');
         if (statement.includes('sp_getapplock')) return {};
+        if (statement.includes('CREATE TABLE') && statement.includes('AuthState')) {
+          // Idempotent self-heal: create row only when missing; never reset existing version.
+          if (missing) {
+            missing = false;
+            version = '7';
+          }
+          return {};
+        }
         if (statement.includes('UPDATE') && statement.includes('AuthState')) {
           if (missing) return { recordset: [] };
           version = (BigInt(version) + 1n).toString();
@@ -297,13 +305,35 @@ async function runSqlChecks() {
     assert.ok(statements.every((statement) => !statement.includes('SET SessionVersion = 0')));
   });
 
-  await check('Missing or unavailable SQL auth state fails closed', async () => {
+  await check('Missing SQL auth state self-heals once with a random version; unavailable DB fails closed', async () => {
     missing = true;
-    await assert.rejects(sqlStore.getSessionVersion(), /Authentication state is missing or invalid/);
-    await assert.rejects(sqlStore.revokeSessions(), /Authentication state is missing or invalid/);
+    version = '31';
+    const healed = await sqlStore.getSessionVersion();
+    assert.match(healed, /^(0|[1-9]\d{0,18})$/);
+    assert.ok(statements.some((statement) => statement.includes('CREATE TABLE') && statement.includes('AuthState')));
+    assert.ok(statements.some((statement) => statement.includes('INSERT INTO') && statement.includes('AuthState')));
+    // Self-heal must not reset an existing version.
+    missing = false;
+    const start = statements.length;
+    const before = await sqlStore.getSessionVersion();
+    const after = await sqlStore.getSessionVersion();
+    assert.equal(after, before);
+    assert.equal(
+      statements.slice(start).filter((statement) => statement.includes('INSERT INTO') && statement.includes('AuthState')).length,
+      0,
+    );
+    // Revocation can also self-heal a missing singleton row and still revoke atomically.
+    missing = true;
+    const revStart = statements.length;
+    await sqlStore.revokeSessions();
+    const revStatements = statements.slice(revStart);
+    assert.ok(revStatements.some((statement) => statement.includes('sp_getapplock')));
+    assert.ok(revStatements.some((statement) => statement.includes('UPDATE') && statement.includes('AuthState')));
     missing = false;
     unavailable = true;
     await assert.rejects(sqlStore.getSessionVersion());
+    await assert.rejects(sqlStore.revokeSessions());
+    unavailable = false;
   });
 
   await check('AuthState schema initialization is idempotent and does not reset existing versions', async () => {
