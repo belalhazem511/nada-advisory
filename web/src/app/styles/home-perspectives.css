@@ -84,3 +84,14 @@ html[data-theme="dark"] .ed-collection-hint-arrow{color:var(--accent)}
 .ed-not-found-inner{display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding-block:clamp(64px,9vw,120px);max-width:680px}
 .ed-not-found-inner h1{font-size:clamp(44px,6.2vw,88px);line-height:1.03}
 .ed-not-found-inner p{max-width:480px;color:var(--muted)}
+
+/* Subtle monochromatic developer credit in the bottom footer row. */
+.footer-bottom{align-items:center;flex-wrap:wrap;gap:12px 24px}
+.footer-credit{display:inline-flex;align-items:center;gap:8px;color:inherit;font-size:11px;line-height:1;letter-spacing:.04em;opacity:.82}
+.footer-credit-label{white-space:nowrap}
+.footer-credit-logo{display:block;height:24px;width:auto;flex-shrink:0;color:currentColor}
+.footer-credit-link{position:relative;padding-bottom:3px;transition:opacity .25s ease,color .25s ease}
+.footer-credit-link::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--hover-line);transform:scaleX(0);transform-origin:right;transition:transform .32s cubic-bezier(.22,.61,.36,1);pointer-events:none}
+@media(hover:hover) and (pointer:fine){.footer-credit-link:hover:where(:root:not([data-input="touch"]) *){opacity:1;color:#f8f6f1}.footer-credit-link:hover:where(:root:not([data-input="touch"]) *)::after{transform:scaleX(1);transform-origin:left}}
+@media(max-width:700px){.footer-bottom{align-items:flex-start;gap:14px}}
+@media(prefers-reduced-motion:reduce){.footer-credit-link,.footer-credit-link::after{transition:none!important}}
