@@ -16,6 +16,7 @@
 .v4-lightbox-bar span{min-width:84px;text-align:center}
 .v4-close{position:absolute;right:12px;top:12px;background:rgba(247,246,242,.88)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:2}
 .v4-entrance{overflow:hidden}
+.v4-entry-bottom{z-index:3}
 .v4-entry-content h1{line-height:.84}
 .v4-entry-content h1 span{padding-bottom:.18em}
 .v4-entry-content h1 span+span{margin-top:.05em}
