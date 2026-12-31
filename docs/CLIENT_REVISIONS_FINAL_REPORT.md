@@ -243,3 +243,25 @@ Stored locally in git-ignored `artifacts/`:
 1. Sign into Vercel and perform a read-only visual check across `/` and `/private-gallery-tours` on the `sallam` preview deployment (`https://nada-advisory-git-sallam-belalhazem511-3598s-projects.vercel.app`).
 2. Confirm in Preview Edit Mode that customized tours/home records migrated as expected (`global/site:client-revisions-v1`).
 3. Open a pull request from `sallam` → `main` to trigger GitHub Actions CI (`ubuntu-latest`, Node 22) and merge only after approval.
+
+---
+
+## 21. Post-Shutdown Recovery Re-Verification (2026-12-31)
+
+An unexpected computer shutdown ended the previous session after commit `1d15493`. Every claim in this report was re-checked from scratch:
+
+| Check | Result |
+| --- | --- |
+| Git state | `sallam` @ `1d15493`, working tree clean, `origin/sallam` = `1d15493` (via `git ls-remote`), `origin/main` = `c4bcdfd` untouched, `stash@{0}` (`14d1b6d`) intact |
+| Interrupted work | None. The reflog ends at the final report commit; no partial writes or broken imports |
+| Requirements vs. PDF (4 pages) and source | All done (hero copy, home booking after local galleries, "What clients say" with no leftover spacing, tours page reduced to booking + header/footer, editor navigation, formatting, recoverable hiding, cross-page copy) |
+| `npm run typecheck` | PASS (0 errors) |
+| `npm run lint` | PASS (0 errors, 8 old `<img>` warnings) |
+| Node test suites | 20/20 PASS |
+| `npm audit` | 0 vulnerabilities (338 packages); `minimatch@11.0.31` dedupes across ESLint/typescript-estree |
+| `npm run build` | PASS (17 routes) |
+| Isolated browser QA (`artifacts/qa/run-qa.mjs`) | 21/21 PASS, 35 responsive viewports (320–1920px), light/dark, auth, Edit Mode, persistence, mocked booking (SMTP/Cloudinary/SQL disabled) |
+| Vercel commit status for `1d15493` | `success`, deployment `Ax3VBc7Uyu1BiHTxhYrniqiS6k8Y` |
+| Preview probe (read-only GET) | `302 → vercel.com/sso-api` (Vercel Deployment Protection) |
+
+No new code changes were needed. This section and the progress/checklist docs are the only additions.

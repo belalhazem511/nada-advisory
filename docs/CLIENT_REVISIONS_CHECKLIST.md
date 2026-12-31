@@ -11,6 +11,6 @@ Audit completed against `c4bcdfd` on `sallam`. Remote `sallam` and `main` matche
 - [x] Copy section: copy scoped text, formatting, ordering, images, galleries, and relevant legacy overrides into a new independent instance on a compatible page with placement selection; reject structural/incompatible copies cleanly.
 - [x] Tests: authenticated/unauthorized writes, persistence, isolated forms, duplicate submission protection, responsive/theme/browser checks, lint, typecheck, all 20 Node test suites, and production build.
 - [x] Security: confirmed minimatch advisory `GHSA-p9q2-3w37-w9wr` (dev-only transitive dependency via ESLint); `package-lock.json` updated to `minimatch@11.0.31`, `npm audit --json` reports `0` vulnerabilities.
-- [ ] Review diff, descriptive commits, push `origin/sallam`, verify existing Vercel preview, complete final handover report. No `main` merge or production release.
+- [x] Review diff, descriptive commits, push `origin/sallam`, verify existing Vercel preview, complete final handover report. No `main` merge or production release. (Re-verified after the unexpected shutdown; see `CLIENT_REVISIONS_FINAL_REPORT.md` §21.)
 
 Architecture: Next.js App Router in `web/src/app`; shared section catalog and `PageBlocks`; `ContentProvider` and `Copy` provide scoped overrides. `lib/client-revisions.ts` runs a one-time idempotent migration (`global/site:client-revisions-v1`) patterned on `mergePerspectives`, preserving all stored CMS records and creating an independent copy of customized tours booking records for the homepage booking block.
