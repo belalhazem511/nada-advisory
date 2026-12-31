@@ -5,7 +5,6 @@
 // so a missing variable behaves exactly as it did inline.
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://nadaadvisory.com';
 
-// Optional Senvadro developer credit destination. Set NEXT_PUBLIC_SENVADRO_URL
-// (e.g. "https://senvadro.com") when the official URL is ready; when empty or
-// invalid, the footer credit renders non-interactively without a link.
-export const DEVELOPER_CREDIT_URL = (process.env.NEXT_PUBLIC_SENVADRO_URL ?? '').trim();
+// The shared footer links to Senvadro unless a custom destination is configured.
+export const DEVELOPER_CREDIT_URL =
+  process.env.NEXT_PUBLIC_SENVADRO_URL?.trim() || 'https://senvadro.vercel.app';
