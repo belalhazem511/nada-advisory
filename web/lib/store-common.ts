@@ -1,6 +1,7 @@
 // Storage-independent parts of the store: types, admin session cookie and email.
 // Shared by both drivers so auth behaves identically whichever one is active.
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { createTransport, type Transporter } from 'nodemailer';
 import { SITE_URL } from '../src/config/env.public';
 import { buildEmail } from './email-template';
@@ -170,39 +171,114 @@ export function verifiedSessionVersion(value: string): string | null {
   return equal(mac, sign(`${expiry}.${nonce}.${version}`)) ? version : null;
 }
 
+const bareHostname = (hostname: string) => hostname.toLowerCase().replace(/^\[|\]$/g, '');
+
 const LOOPBACK_HOST = (hostname: string) => {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = bareHostname(hostname);
   return host === 'localhost' || host === '::1' || /^127\./.test(host);
 };
 
-function expectedOrigin(req: Request): URL | null {
+function parseStrictOrigin(
+  raw: string,
+  requireHttps: boolean,
+  allowLoopbackOrIp: boolean,
+): URL | null {
+  const value = raw.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = bareHostname(url.hostname);
+    if (
+      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      host.includes('*') ||
+      (requireHttps && url.protocol !== 'https:') ||
+      (!allowLoopbackOrIp && (LOOPBACK_HOST(host) || isIP(host) !== 0))
+    ) {
+      return null;
+    }
+    return new URL(url.origin);
+  } catch {
+    return null;
+  }
+}
+
+function parseVercelHostOrigin(raw: string | undefined): URL | null {
+  const host = raw?.trim().toLowerCase();
+  if (!host || /[,\s/@?#\\*]/.test(host) || LOOPBACK_HOST(host) || isIP(host) !== 0) return null;
+  try {
+    const url = new URL(`https://${host}`);
+    if (
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash ||
+      url.port ||
+      url.hostname !== host ||
+      !url.hostname.includes('.') ||
+      isIP(url.hostname) !== 0
+    ) {
+      return null;
+    }
+    return new URL(url.origin);
+  } catch {
+    return null;
+  }
+}
+
+function trustedPreviewOrigins(): URL[] {
+  const excluded = new Set<string>(['https://nadaadvisory.com']);
+  const productionOrigin = parseVercelHostOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (productionOrigin) excluded.add(productionOrigin.origin);
+
+  const allowed = new Map<string, URL>();
+  const add = (candidate: URL | null) => {
+    if (candidate && !excluded.has(candidate.origin) && !allowed.has(candidate.origin)) {
+      allowed.set(candidate.origin, candidate);
+    }
+  };
+
+  add(parseVercelHostOrigin(process.env.VERCEL_BRANCH_URL));
+  add(parseVercelHostOrigin(process.env.VERCEL_URL));
+
+  for (const entry of (process.env.PREVIEW_ALLOWED_ORIGINS || '').split(',')) {
+    if (!entry.trim()) continue;
+    add(parseStrictOrigin(entry, true, false));
+  }
+
+  return [...allowed.values()];
+}
+
+function expectedOrigins(req: Request): URL[] {
+  // Vercel Preview deployments carry platform-injected deployment/branch
+  // hostnames and remain isolated from Production's canonical origin.
+  if (process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview') {
+    return trustedPreviewOrigins();
+  }
+
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   try {
     if (configured) {
-      const url = new URL(configured);
-      if (
-        (url.protocol !== 'https:' && url.protocol !== 'http:') ||
-        url.username ||
-        url.password ||
-        url.pathname !== '/' ||
-        url.search ||
-        url.hash ||
-        (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')
-      )
-        return null;
-      return new URL(url.origin);
+      const url = parseStrictOrigin(configured, process.env.NODE_ENV === 'production', true);
+      return url ? [url] : [];
     }
 
     // Local development can use its loopback request origin when no public
     // origin is configured. Production uses the same approved fallback as SEO.
     const requestUrl = new URL(req.url);
     if (process.env.NODE_ENV !== 'production' && LOOPBACK_HOST(requestUrl.hostname))
-      return new URL(requestUrl.origin);
+      return [new URL(requestUrl.origin)];
     const fallback = new URL(SITE_URL);
-    if (fallback.protocol !== 'https:' || fallback.username || fallback.password) return null;
-    return fallback;
+    if (fallback.protocol !== 'https:' || fallback.username || fallback.password) return [];
+    return [fallback];
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -217,10 +293,7 @@ function requestHostMatches(req: Request, expected: URL): boolean {
   }
 }
 
-export function sameOrigin(req: Request) {
-  const expected = expectedOrigin(req);
-  if (!expected || !requestHostMatches(req, expected)) return false;
-
+function originMatches(req: Request, expected: URL): boolean {
   const origin = req.headers.get('origin');
   if (origin !== null) {
     try {
@@ -235,6 +308,14 @@ export function sameOrigin(req: Request) {
   // Fetch Metadata is a browser-controlled fallback only when the configured
   // application host also matches. Forwarded host/proto headers are ignored.
   return req.headers.get('sec-fetch-site') === 'same-origin';
+}
+
+export function sameOrigin(req: Request) {
+  const allowed = expectedOrigins(req);
+  if (!allowed.length) return false;
+  return allowed.some(
+    (expected) => requestHostMatches(req, expected) && originMatches(req, expected),
+  );
 }
 
 type SmtpConfig = {

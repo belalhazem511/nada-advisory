@@ -99,6 +99,10 @@ for (const [route, title] of pages.slice(1)) {
     `missing page metadata for ${route}`,
   );
 }
+assert.match(
+  rootLayout,
+  /process\.env\.VERCEL_ENV\s*===\s*['"]preview['"][\s\S]*?\{\s*index:\s*false,\s*follow:\s*false\s*\}/,
+);
 const adminLayout = fs.readFileSync(path.join(__dirname, '../src/app/admin/layout.tsx'), 'utf8');
 assert.match(adminLayout, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
 const perspectivesRoute = fs.readFileSync(

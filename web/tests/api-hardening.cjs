@@ -21,6 +21,11 @@ delete process.env.SMTP_HOST;
 delete process.env.NOTIFY_FROM;
 delete process.env.NOTIFY_TO;
 delete process.env.VERCEL;
+delete process.env.VERCEL_ENV;
+delete process.env.VERCEL_URL;
+delete process.env.VERCEL_BRANCH_URL;
+delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+delete process.env.PREVIEW_ALLOWED_ORIGINS;
 globalThis.fetch = async () => {
   throw new Error('Unexpected external request in isolated API hardening test');
 };
@@ -238,6 +243,244 @@ async function run() {
         else process.env.NEXT_PUBLIC_SITE_URL = previousSiteUrl;
         if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
         else process.env.NODE_ENV = previousNodeEnv;
+      }
+    });
+
+    await check('Preview deployments trust explicit Preview origins while staying isolated from Production', async () => {
+      const envKeys = [
+        'NEXT_PUBLIC_SITE_URL',
+        'NODE_ENV',
+        'VERCEL',
+        'VERCEL_ENV',
+        'VERCEL_URL',
+        'VERCEL_BRANCH_URL',
+        'VERCEL_PROJECT_PRODUCTION_URL',
+        'PREVIEW_ALLOWED_ORIGINS',
+      ];
+      const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+      const restoreEnv = () => {
+        for (const key of envKeys) {
+          if (savedEnv[key] === undefined) delete process.env[key];
+          else process.env[key] = savedEnv[key];
+        }
+      };
+      const makeRequest = (host, headers = {}) =>
+        new Request(`https://${host}/api/admin`, {
+          method: 'POST',
+          headers: { host, 'content-type': 'application/json', ...headers },
+          body: JSON.stringify({ action: 'login', password: process.env.ADMIN_PASSWORD }),
+        });
+      try {
+        process.env.NODE_ENV = 'production';
+        process.env.VERCEL = '1';
+        process.env.NEXT_PUBLIC_SITE_URL = 'https://prod.example.test';
+        process.env.VERCEL_PROJECT_PRODUCTION_URL = 'prod.example.test';
+        process.env.VERCEL_BRANCH_URL = 'app-git-sallam.vercel.app';
+        process.env.VERCEL_URL = 'app-abc123.vercel.app';
+        process.env.PREVIEW_ALLOWED_ORIGINS =
+          'https://staging.example.test, https://*.wildcard.invalid, http://insecure.invalid, https://127.0.0.1, https://localhost, https://path.invalid/sub, https://prod.example.test';
+
+        // Production enforces canonical Production origin only; Preview aliases are rejected.
+        process.env.VERCEL_ENV = 'production';
+        assert.equal(
+          sameOrigin(makeRequest('prod.example.test', { origin: 'https://prod.example.test' })),
+          true,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('app-git-sallam.vercel.app', { origin: 'https://app-git-sallam.vercel.app' }),
+          ),
+          false,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('staging.example.test', { origin: 'https://staging.example.test' }),
+          ),
+          false,
+        );
+
+        // Preview trusts explicit Preview deployment/branch/allowlist origins only.
+        process.env.VERCEL_ENV = 'preview';
+        assert.equal(
+          sameOrigin(
+            makeRequest('app-git-sallam.vercel.app', { origin: 'https://app-git-sallam.vercel.app' }),
+          ),
+          true,
+        );
+        assert.equal(
+          sameOrigin(makeRequest('app-abc123.vercel.app', { origin: 'https://app-abc123.vercel.app' })),
+          true,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('staging.example.test', { origin: 'https://staging.example.test' }),
+          ),
+          true,
+        );
+        assert.equal(
+          sameOrigin(makeRequest('app-git-sallam.vercel.app', { 'sec-fetch-site': 'same-origin' })),
+          true,
+        );
+
+        // Preview rejects Production origin, mismatched host/origin pairs, wildcards, and arbitrary vercel.app domains.
+        assert.equal(
+          sameOrigin(makeRequest('prod.example.test', { origin: 'https://prod.example.test' })),
+          false,
+          'Preview must stay isolated from Production origin',
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('app-git-sallam.vercel.app', { origin: 'https://prod.example.test' }),
+          ),
+          false,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('app-git-sallam.vercel.app', { origin: 'https://app-abc123.vercel.app' }),
+          ),
+          false,
+          'Origin and Host must match the same trusted Preview origin',
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('attacker.vercel.app', { origin: 'https://attacker.vercel.app' }),
+          ),
+          false,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('sub.wildcard.invalid', { origin: 'https://sub.wildcard.invalid' }),
+          ),
+          false,
+        );
+        assert.equal(
+          sameOrigin(makeRequest('insecure.invalid', { origin: 'http://insecure.invalid' })),
+          false,
+        );
+        assert.equal(
+          sameOrigin(makeRequest('127.0.0.1', { origin: 'https://127.0.0.1' })),
+          false,
+        );
+        assert.equal(
+          sameOrigin(makeRequest('localhost', { origin: 'https://localhost' })),
+          false,
+        );
+
+        // Preview fails closed when no Preview origins are configured.
+        delete process.env.VERCEL_BRANCH_URL;
+        delete process.env.VERCEL_URL;
+        delete process.env.PREVIEW_ALLOWED_ORIGINS;
+        assert.equal(
+          sameOrigin(makeRequest('prod.example.test', { origin: 'https://prod.example.test' })),
+          false,
+        );
+        assert.equal(
+          sameOrigin(
+            makeRequest('app-git-sallam.vercel.app', { origin: 'https://app-git-sallam.vercel.app' }),
+          ),
+          false,
+        );
+
+        // End-to-end route-handler verification across /api/admin, /api/visual, and /api/submissions under Preview env.
+        process.env.VERCEL_BRANCH_URL = 'app-git-sallam.vercel.app';
+        const previewOrigin = 'https://app-git-sallam.vercel.app';
+        const previewHost = 'app-git-sallam.vercel.app';
+        const loginRes = await admin.POST(
+          new Request(`${previewOrigin}/api/admin`, {
+            method: 'POST',
+            headers: {
+              origin: previewOrigin,
+              host: previewHost,
+              'content-type': 'application/json',
+              'x-vercel-forwarded-for': '203.0.113.55',
+            },
+            body: JSON.stringify({ action: 'login', password: process.env.ADMIN_PASSWORD }),
+          }),
+        );
+        assert.equal(loginRes.status, 200);
+        const setCookie = loginRes.headers.get('set-cookie') || '';
+        assert.match(setCookie, /nada_admin=/);
+        assert.match(setCookie, /HttpOnly/i);
+        assert.match(setCookie, /Secure/i);
+        assert.match(setCookie, /SameSite=Strict/i);
+        assert.doesNotMatch(setCookie, /Domain=/i);
+
+        const prevCookie = cookie;
+        cookie = loginRes.cookies.get('nada_admin').value;
+        try {
+          const visOk = await visual.POST(
+            new Request(`${previewOrigin}/api/visual`, {
+              method: 'POST',
+              headers: { origin: previewOrigin, host: previewHost, 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'text', key: 'home/preview-auth/title', value: 'OK' }),
+            }),
+          );
+          assert.equal(visOk.status, 200);
+
+          const visBad = await visual.POST(
+            new Request(`${previewOrigin}/api/visual`, {
+              method: 'POST',
+              headers: {
+                origin: 'https://attacker.vercel.app',
+                host: previewHost,
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({ action: 'text', key: 'home/preview-auth/title', value: 'NO' }),
+            }),
+          );
+          assert.equal(visBad.status, 403);
+
+          const subOk = await submissions.POST(
+            new Request(`${previewOrigin}/api/submissions`, {
+              method: 'POST',
+              headers: {
+                origin: previewOrigin,
+                host: previewHost,
+                'content-type': 'application/json',
+                'x-vercel-forwarded-for': '203.0.113.56',
+              },
+              body: JSON.stringify({
+                kind: 'contact',
+                name: 'Preview Tester',
+                email: 'preview@example.invalid',
+                topic: 'General enquiry',
+                message: 'Preview route check',
+                consent: true,
+              }),
+            }),
+          );
+          assert.equal(subOk.status, 200);
+        } finally {
+          cookie = prevCookie;
+        }
+
+        const rejectedEvilLogin = await admin.POST(
+          new Request('https://evil.vercel.app/api/admin', {
+            method: 'POST',
+            headers: {
+              origin: 'https://evil.vercel.app',
+              host: 'evil.vercel.app',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ action: 'login', password: process.env.ADMIN_PASSWORD }),
+          }),
+        );
+        assert.equal(rejectedEvilLogin.status, 403);
+
+        const rejectedProdLoginOnPreview = await admin.POST(
+          new Request('https://prod.example.test/api/admin', {
+            method: 'POST',
+            headers: {
+              origin: 'https://prod.example.test',
+              host: 'prod.example.test',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ action: 'login', password: process.env.ADMIN_PASSWORD }),
+          }),
+        );
+        assert.equal(rejectedProdLoginOnPreview.status, 403);
+      } finally {
+        restoreEnv();
       }
     });
 

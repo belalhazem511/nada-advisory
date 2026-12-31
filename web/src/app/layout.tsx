@@ -54,7 +54,10 @@ export const metadata: Metadata = {
     images: ['/brand/nada-logo.png'],
   },
   icons: { icon: '/brand/favicon.png', apple: '/brand/favicon.png' },
-  robots: { index: true, follow: true },
+  robots:
+    process.env.VERCEL_ENV === 'preview'
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
 };
 
 export default async function RootLayout({
