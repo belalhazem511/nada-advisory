@@ -2,7 +2,10 @@
 .ve-block-edit{position:relative;outline:0}
 .ve-block-edit>.ve-section-tools{position:absolute;top:8px;right:8px;left:auto;z-index:25;width:max-content;max-width:calc(100% - 16px);min-height:0;padding:5px;gap:4px;border:1px solid #ded8cf;border-radius:7px;box-shadow:0 5px 20px #0002;background:#fffefa;opacity:0;pointer-events:none;transition:opacity .16s ease}
 .ve-block-edit>.ve-section-tools>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ve-block-edit:hover>.ve-section-tools,.ve-block-edit:focus-within>.ve-section-tools,.ve-block-edit.ve-block-hidden>.ve-section-tools{opacity:1;pointer-events:auto}
+.ve-block-edit:hover>.ve-section-tools,.ve-block-edit:focus-within>.ve-section-tools,.ve-block-edit.ve-block-hidden>.ve-section-tools,.ve-block-edit.ve-block-dragging>.ve-section-tools{opacity:1;pointer-events:auto}
+.ve-block-edit.ve-block-dragging{opacity:.78}
+.ve-block-edit.ve-block-drop-target{outline:2px dashed #550a19;outline-offset:-4px}
+html[data-ve-section-dragging] .ve-pencil{pointer-events:none!important;opacity:0!important}
 .ve-block-edit>.ve-section-tools button{width:32px;min-width:32px;height:32px;min-height:32px;padding:4px;background:#fffefa;color:#252521;border:0;box-shadow:none}
 .ve-block-edit>.ve-section-tools button:focus-visible,.ve-order-control button:focus-visible{outline:2px solid #550a19;outline-offset:2px}
 .ve-block-edit .ve-gallery-remove{opacity:0;pointer-events:none;transition:opacity .16s ease}

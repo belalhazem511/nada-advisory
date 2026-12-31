@@ -1,7 +1,7 @@
 # Nada Advisory — Owner Website & Content Management User Guide (Source Document)
 
 > **Purpose:** Verified plain-English reference material for the future client-facing PDF manual. Every control, workflow, and limitation documented below was verified directly against the current Nada Advisory website and Admin Workspace.  
-> **Supporting Screenshots:** `artifacts/phase-08/client-guide/01-login.png` through `18-sign-out.png`
+> **Supporting Screenshots:** `artifacts/phase-08/client-guide/01-login.png` through `20-undo-restore.png`
 
 ---
 
@@ -103,7 +103,7 @@ Optional content headings and paragraphs can be hidden without losing their text
 Hover over any section in Edit Mode to reveal its top-right **Section Toolbar**:
 - **Screenshot:** `artifacts/phase-08/client-guide/11-section-toolbar.png`
 - **Eye icon (Show / Hide section):** Hides the section from public visitors while keeping all its saved text and photos recoverable in Edit Mode (hidden sections appear dimmed in Edit Mode—such as the historical sections on **Private Gallery Tours**).
-- **Drag grip (`⋮⋮`) / Up (`↑`) & Down (`↓`) arrows:** Reorder sections on the current page. Changes save immediately.
+- **Drag grip (`⋮⋮`) / Up (`↑`) & Down (`↓`) arrows:** Reorder sections on the current page. On desktop, dragging the grip highlights the target section and scrolls gently near the top/bottom edges of the screen; for very tall sections or touch/mobile screens, use the **Up (`↑`)** and **Down (`↓`)** buttons. Changes save immediately.
 - **Photo icon:** Opens **Replace photo** for the section's main background/feature image.
 - **Copy icon:** Opens **Copy section** (available on all non-structural sections).
 - **Trash icon (Remove section):** Permanently removes that section instance from the page after confirmation.
@@ -135,12 +135,18 @@ Hover over any section in Edit Mode to reveal its top-right **Section Toolbar**:
 - Click **Edit website** in the toolbar to return to editing.
   - **Screenshot:** `artifacts/phase-08/client-guide/14-preview-mode.png`
 
-### Restore to Default (Destructive Action — Use With Caution)
-> ⚠️ **Important Warning — Destructive Action:** Clicking **Restore to default** in the bottom toolbar and confirming the prompt **permanently resets the entire current page** back to its original code design:
-> - All edited text, custom formatting, replaced photos, added gallery photos, and copied/added sections on **that page** are permanently deleted.
-> - On the **Private Gallery Tours** page, restoring to default also clears saved content stored inside the hidden legacy tour sections.
-> - **What stays safe:** Client reviews, tour booking requests, contact enquiries, global navigation order, and edits on **other pages** are **not** affected.
-> - There is **no Undo button** after confirming. To undo a single edit instead, reset formatting, restore hidden text, click **Use original photo**, or remove an individual added section.
+### Restore to Default (Protected & Recoverable)
+Clicking **Restore to default** in the bottom toolbar opens a confirmation window listing the exact page being restored:
+- **Screenshot:** `artifacts/phase-08/client-guide/19-restore-confirmation.png`
+- **What will change:** Visible text edits, custom formatting, replaced photos, added gallery photos, and visible added/copied sections or custom section ordering on **that page** return to the page's default layout.
+- **What stays preserved:**
+  - All **hidden and legacy sections** on the page (including the hidden historical sections on **Private Gallery Tours**) and their saved text and photos remain preserved.
+  - All **uploaded image files**, client reviews, tour booking requests, contact enquiries, global navigation order, and edits on **other pages** remain completely untouched.
+- **Cancel safely:** Click **Cancel** (or press `Escape`) at any time to close the window without making any changes.
+- **Recovering with Undo restore:** Every time you confirm a restore, the website automatically saves a backup snapshot of that page's previous edits. Immediately afterward, an **Undo restore** button appears in the bottom toolbar (and remains available even if you refresh the page). Click **Undo restore** to recover your previous layout, wording, formatting, and photo selections on that page.
+  - **Screenshot:** `artifacts/phase-08/client-guide/20-undo-restore.png`
+
+> **Tip:** To revert a single item instead of the whole page, you can also use **Reset formatting**, **Restore text**, **Use original photo**, or remove an individual added section.
 
 ---
 

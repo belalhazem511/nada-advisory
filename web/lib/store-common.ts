@@ -4,6 +4,7 @@ import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { createTransport, type Transporter } from 'nodemailer';
 import { SITE_URL } from '../src/config/env.public';
+import { PAGE_DEFAULT_BLOCKS, RESTORE_BACKUP_PREFIX } from '../src/shared/utils/section-copy';
 import { buildEmail } from './email-template';
 import { logSafeError } from './safe-logging.mjs';
 import { getProcessOperationGate, OperationBusyError } from './operation-gate.mjs';
@@ -51,7 +52,14 @@ export type PublicVisualData = Pick<
   | 'media'
 >;
 
-/** Keep hidden and removed section data out of public page payloads. */
+const DEFAULT_HIDDEN_BLOCKS = new Map(
+  Object.entries(PAGE_DEFAULT_BLOCKS).map(([page, blocks]) => [
+    page,
+    new Set(blocks.filter((block) => block.hidden).map((block) => block.id)),
+  ]),
+);
+
+/** Keep hidden, removed, and internal restore-backup data out of public page payloads. */
 export function publicVisualData(store: Store): PublicVisualData {
   const visibleBlocks = new Map(
     Object.entries(store.layouts ?? {}).map(([page, blocks]) => [
@@ -60,13 +68,17 @@ export function publicVisualData(store: Store): PublicVisualData {
     ]),
   );
   const isPublicScope = (key: string) => {
+    if (key.startsWith(RESTORE_BACKUP_PREFIX)) return false;
     const pageEnd = key.indexOf('/');
     if (pageEnd < 0) return true;
-    const pageBlocks = visibleBlocks.get(key.slice(0, pageEnd));
-    if (!pageBlocks) return true;
+    const page = key.slice(0, pageEnd);
     const blockEnd = key.indexOf('/', pageEnd + 1);
     if (blockEnd < 0) return true;
-    return pageBlocks.has(key.slice(pageEnd + 1, blockEnd));
+    const blockId = key.slice(pageEnd + 1, blockEnd);
+    const pageBlocks = visibleBlocks.get(page);
+    if (pageBlocks) return pageBlocks.has(blockId);
+    const defaultHidden = DEFAULT_HIDDEN_BLOCKS.get(page);
+    return !defaultHidden || !defaultHidden.has(blockId);
   };
   const visibleRecords = <T,>(record: Record<string, T> | undefined) =>
     Object.fromEntries(

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Scope, useVisual } from '@/shared/context/visual';
 import type { Block } from '@/shared/types/visual';
 import type { SectionType } from '@/shared/constants/sections';
@@ -7,6 +7,7 @@ import { useModalFocus } from '../use-modal-focus';
 import { SectionToolbar } from './section-toolbar';
 
 type Template = { type: SectionType; label: string; node: ReactNode };
+const SECTION_DRAG_MIME = 'application/x-nada-section';
 
 export function PageBlocks({
   page,
@@ -26,8 +27,45 @@ export function PageBlocks({
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [draggingId, setDraggingId] = useState('');
+  const [dropTargetId, setDropTargetId] = useState('');
   const drag = useRef('');
+  const lastAutoScroll = useRef(0);
   const pickerRef = useModalFocus(picker, () => setPicker(false));
+
+  function clearDragState() {
+    drag.current = '';
+    setDraggingId('');
+    setDropTargetId('');
+    if (typeof document !== 'undefined') {
+      delete document.documentElement.dataset.veSectionDragging;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') {
+        delete document.documentElement.dataset.veSectionDragging;
+      }
+    };
+  }, []);
+
+  function maybeAutoScroll(clientY: number) {
+    if (typeof window === 'undefined') return;
+    const now = performance.now();
+    if (now - lastAutoScroll.current < 16) return;
+    const edge = 130;
+    let delta = 0;
+    if (clientY > 0 && clientY < edge) {
+      delta = -Math.ceil(((edge - clientY) / edge) * 28);
+    } else if (clientY > window.innerHeight - edge) {
+      delta = Math.ceil(((clientY - (window.innerHeight - edge)) / edge) * 28);
+    }
+    if (delta !== 0) {
+      lastAutoScroll.current = now;
+      window.scrollBy({ top: delta, left: 0, behavior: 'instant' });
+    }
+  }
 
   async function update(next: Block[]) {
     setBusy(true);
@@ -61,14 +99,35 @@ export function PageBlocks({
         return (
           <Scope.Provider key={block.id} value={`${page}/${block.id}`}>
             <div
-              className={`ve-block ${editing ? 've-block-edit' : ''} ${block.hidden ? 've-block-hidden' : ''} ${block.type.startsWith('home-') ? 'v4' : 'ed'} ${bg ? 've-custom-background' : ''}`}
+              className={`ve-block ${editing ? 've-block-edit' : ''} ${block.hidden ? 've-block-hidden' : ''} ${draggingId === block.id ? 've-block-dragging' : ''} ${dropTargetId === block.id ? 've-block-drop-target' : ''} ${block.type.startsWith('home-') ? 'v4' : 'ed'} ${bg ? 've-custom-background' : ''}`}
               style={bg ? ({ '--section-custom-bg': `url(${bg})` } as CSSProperties) : undefined}
-              onDragOver={editing ? (e) => e.preventDefault() : undefined}
+              onDragOver={
+                editing
+                  ? (e) => {
+                      const isSectionDrag =
+                        Boolean(drag.current) ||
+                        Array.from(e.dataTransfer?.types ?? []).includes(SECTION_DRAG_MIME);
+                      if (!isSectionDrag) return;
+                      e.preventDefault();
+                      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                      maybeAutoScroll(e.clientY);
+                      if (drag.current && drag.current !== block.id) {
+                        setDropTargetId((prev) => (prev === block.id ? prev : block.id));
+                      }
+                    }
+                  : undefined
+              }
               onDrop={
                 editing
                   ? (e) => {
+                      const sourceId =
+                        drag.current ||
+                        e.dataTransfer?.getData(SECTION_DRAG_MIME) ||
+                        '';
+                      if (!sourceId) return;
                       e.preventDefault();
-                      if (!busy) move(drag.current, block.id);
+                      clearDragState();
+                      if (!busy && sourceId !== block.id) move(sourceId, block.id);
                     }
                   : undefined
               }
@@ -88,11 +147,15 @@ export function PageBlocks({
                   }
                   onDragStart={(e) => {
                     drag.current = block.id;
+                    setDraggingId(block.id);
+                    setDropTargetId('');
+                    document.documentElement.dataset.veSectionDragging = 'true';
+                    e.dataTransfer.setData(SECTION_DRAG_MIME, block.id);
                     e.dataTransfer.setData('text/plain', block.id);
                     e.dataTransfer.effectAllowed = 'move';
                   }}
                   onDragEnd={() => {
-                    drag.current = '';
+                    clearDragState();
                   }}
                   onMoveUp={() => move(block.id, blocks[index - 1].id)}
                   onMoveDown={() => move(block.id, blocks[index + 1].id)}
