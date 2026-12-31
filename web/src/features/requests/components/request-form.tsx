@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {Copy} from '@/shared/components/copy';
 import {createSubmission} from '@/services/submissions';
 
@@ -8,8 +8,10 @@ export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
  const review=kind==='review';
  const [busy,setBusy]=useState(false);
  const [feedback,setFeedback]=useState<Feedback>(null);
+ const submitting=useRef(false);
  return <form className="form" noValidate onInput={event=>{(event.target as HTMLElement).removeAttribute('aria-invalid');if(feedback?.type==='error')setFeedback(null)}} onSubmit={async event=>{
   event.preventDefault();
+  if(submitting.current)return;
   const form=event.currentTarget;
   if(!form.checkValidity()){
    const invalidFields=Array.from(form.querySelectorAll<HTMLElement>(':invalid'));
@@ -18,6 +20,7 @@ export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
    setFeedback({type:'error',message:'A few details are missing or need attention. Please review the highlighted fields and try again.'});
    return;
   }
+  submitting.current=true;
   const data=Object.fromEntries(new FormData(form));
   setBusy(true);setFeedback(null);
   try{
@@ -25,7 +28,7 @@ export default function RequestForm({kind}:{kind:'contact'|'tour'|'review'}){
    form.reset();
    setFeedback({type:'success',message:review?'Thank you for sharing your experience. Your review is now awaiting approval.':'Thank you. Your message has been received, and we will be in touch soon.'});
   }catch(e){setFeedback({type:'error',message:e instanceof Error?e.message:'Something went wrong. Please try again in a moment.'})}
-  finally{setBusy(false)}
+  finally{submitting.current=false;setBusy(false)}
  }}>
   <label><Copy id="form.name">{review?'Display name':'Name'}</Copy><input required name="name" autoComplete="name" maxLength={120}/></label>
   <label><Copy id="form.email">Email</Copy><input type="email" name="email" autoComplete="email" required maxLength={254} inputMode="email"/></label>
