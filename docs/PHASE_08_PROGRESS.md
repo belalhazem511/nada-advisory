@@ -4,7 +4,7 @@ Resume guide: work exclusively on `sallam`; never merge into `main`; never trigg
 
 ## Current phase
 
-PHASE 08.10 — Preview Deployment Push & Verification (Phases 08.1–08.9 & 08.11 Complete)
+PHASE 08 — Complete (Awaiting authorized team member Preview SSO sign-off)
 
 ## Initial state snapshot (Phase 08.1)
 
@@ -24,9 +24,9 @@ PHASE 08.10 — Preview Deployment Push & Verification (Phases 08.1–08.9 & 08.
 - [x] **08.7** Performance, SEO, and Accessibility audit + Preview HTML `noindex, nofollow` metadata
 - [x] **08.8** Defensive security and data integrity review + dependency check
 - [x] **08.9** Final automated verification (typecheck, lint, 20/20 Node suites, browser QA suites, production build, npm audit)
-- [ ] **08.10** Preview deployment push (`origin/sallam`) and verification
+- [x] **08.10** Preview deployment push (`origin/sallam`) and verification
 - [x] **08.11** Client handover preparation (`artifacts/phase-08/client-guide/` 18 screenshots + `docs/CLIENT_USER_GUIDE_SOURCE.md`)
-- [ ] **08.12** Final Release Readiness Report (`docs/PHASE_08_FINAL_QA_REPORT.md`)
+- [x] **08.12** Final Release Readiness Report (`docs/PHASE_08_FINAL_QA_REPORT.md`)
 
 ## Milestone summary (Phases 08.2–08.9 & 08.11)
 
@@ -52,4 +52,4 @@ PHASE 08.10 — Preview Deployment Push & Verification (Phases 08.1–08.9 & 08.
 
 ## Exact next action
 
-Commit verified changes on `sallam`, push exclusively to `origin/sallam` (no force, no merge to `main`), poll/verify Vercel Preview deployment completion, run safe read-only verification on the Preview URL, and complete `docs/PHASE_08_FINAL_QA_REPORT.md` (Phase 08.12).
+An authorized team member signs in via Vercel SSO on `https://nada-advisory-git-sallam-belalhazem511-3598s-projects.vercel.app/admin` to confirm Preview login interactively (read-only if Preview shares Production storage), reviews `docs/PHASE_08_FINAL_QA_REPORT.md` (including `ISS-02` Restore-to-Default note), and opens/approves a PR `sallam -> main` when ready for release.
