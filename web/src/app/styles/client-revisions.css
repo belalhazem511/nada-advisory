@@ -1,0 +1,32 @@
+/* Client copy keeps the approved serif, palette, glass and reveal animations. */
+.v4-entry-content h1{font-size:clamp(46px,7.4vw,118px);line-height:.98;letter-spacing:-.045em}
+.v4-entry-content h1 .ve-copy{display:inline;overflow:visible;padding:0}
+.v4-entry-content>.v4-overline{max-width:100%;line-height:1.6}
+.ed-tours .ed-form-section{padding-top:clamp(56px,7vw,100px)}
+#testimonials{scroll-margin-top:90px}
+.v13-reviews .public-review-window>h2,.v13-reviews h2{margin:14px auto 16px}
+.v13-reviews>.ed-review-form{max-width:806px;margin:28px auto 0;text-align:left}
+.v13-reviews .ed-review-form .form{gap:20px}
+.v13-reviews .ed-review-form .form .button{width:100%;min-height:52px}
+.ve-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+.ve-copy-removed{font:12px/1.5 var(--sans)!important;opacity:.75;outline:1px dashed currentColor;padding:2px 6px;display:inline-block;border-radius:3px}
+.ve-hidden-text{display:none!important}
+:is(i,em,span,p,h1,h2,h3):has(>.ve-hidden-text):not(:has(>:not(.ve-hidden-text))),
+:is(span,em):has(>i>.ve-hidden-text):not(:has(>:not(i))),
+:is(h1,h2):has(>span>i>.ve-hidden-text):not(:has(:not(span):not(i):not(em):not(.ve-hidden-text))),
+p:has(>span+.ve-hidden-text):not(:has(>:not(span):not(.ve-hidden-text))){display:none}
+.ve-text-controls{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0;align-items:flex-end}
+.ve-text-controls label{display:grid;gap:6px;flex:1 1 160px;font-size:12px}
+.ve-style-group{display:grid;gap:6px;font-size:12px}
+.ve-style-group>div{display:flex;gap:6px;flex-wrap:wrap}
+.ve-text-controls button{border:1px solid #c9c2b7;background:#fff;color:#252521;padding:8px 12px;border-radius:6px;font-size:12px;min-height:38px}
+.ve-text-controls button[aria-pressed=true]{background:#2e0000;border-color:#2e0000;color:#fff}
+.ve-panel :is(input[type=number],select){border:1px solid #aaa;padding:8px;width:100%;background:var(--paper,#fff);color:var(--ink,#222);border-radius:6px}
+.ve-text-actions{display:flex;flex-wrap:wrap;gap:10px}
+.ve-text-actions>button{background:#26241f;color:#fff;padding:10px 20px;border-radius:6px;min-height:42px}
+.ve-text-actions>.ve-remove-text{background:#fff5f2;color:#954333;border:1px solid #e2c8c2}
+.ve-inline-link{display:inline-block;text-decoration:underline;color:#2e0000;font-weight:500;margin-left:4px}
+.ve-section-tools:has(.ve-modal){z-index:10020!important;opacity:1!important;pointer-events:auto!important}
+body:has(.ve-modal) .ve-order-control,body:has(.ve-modal) .ve-pencil{display:none!important}
+@media(pointer:coarse){.ve-pencil[data-ve-interactive="true"]{display:grid!important;opacity:1!important;pointer-events:auto!important}}
+@media(max-width:800px){.v4-entry-content h1{font-size:clamp(34px,8.8vw,68px);line-height:1.02}.v4-entry-content{gap:16px}.ve-panel{max-width:100%}}
