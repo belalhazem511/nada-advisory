@@ -5,6 +5,9 @@ import type { SectionType } from '../constants/sections';
 export const PAGE_IDS = ['home', 'about', 'services', 'private-gallery-tours', 'contact'] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
+export const RESTORE_BACKUP_PREFIX = 'global/site:restore-backup:';
+export const restoreBackupKey = (page: PageId) => `${RESTORE_BACKUP_PREFIX}${page}`;
+
 export const PAGE_LABELS: Record<PageId, string> = {
   home: 'Home',
   about: 'About',

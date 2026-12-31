@@ -37,6 +37,11 @@ import {
   isStructuralSection,
 } from '../../../shared/utils/section-copy';
 import { textStyleKey, validateTextStyle, removableText } from '../../../shared/utils/text-style';
+import {
+  UndoOverwriteConfirmationError,
+  restorePageSafely,
+  undoPageRestore,
+} from '../../../../lib/page-restore';
 import { logSafeError } from '../../../../lib/safe-logging.mjs';
 import { OperationBusyError } from '../../../../lib/operation-gate.mjs';
 export const runtime = 'nodejs';
@@ -161,22 +166,11 @@ export async function POST(req: Request) {
         nextBlocks.splice(insertIndex, 0, { id, type: source.type, hidden: false });
         (s.layouts ??= {})[b.destination] = nextBlocks;
       } else if (b.action === 'restore-page') {
-        if (!pages.includes(b.page)) throw Error('Invalid page');
-        const prefix = b.page + '/';
-        delete (s.layouts ??= {})[b.page];
-        for (const key of Object.keys((s.visualImages ??= {})))
-          if (key.startsWith(prefix)) stale.push(s.visualImages![key]);
-        for (const key of Object.keys((s.galleryPhotos ??= {})))
-          if (key.startsWith(prefix)) stale.push(...(s.galleryPhotos![key] ?? []));
-        for (const record of [
-          (s.visualCopy ??= {}),
-          (s.visualImages ??= {}),
-          (s.galleryPhotos ??= {}),
-          (s.removedPhotos ??= {}),
-        ]) {
-          for (const key of Object.keys(record)) if (key.startsWith(prefix)) delete record[key];
-        }
-        (s.restoredPages ??= {})[b.page] = true;
+        if (!isPageId(b.page)) throw Error('Invalid page');
+        restorePageSafely(s, b.page);
+      } else if (b.action === 'undo-restore-page') {
+        if (!isPageId(b.page)) throw Error('Invalid page');
+        undoPageRestore(s, b.page, { confirmOverwrite: b.confirmOverwrite === true });
       } else if (b.action === 'layout') {
         if (
           !pages.includes(b.page) ||
@@ -286,13 +280,9 @@ export async function POST(req: Request) {
     }, deadline.signal);
     committed = true;
     if (
-      [
-        'image',
-        'add-gallery-photo',
-        'remove-gallery-photo',
-        'reset-image',
-        'restore-page',
-      ].includes(String(b.action))
+      ['image', 'add-gallery-photo', 'remove-gallery-photo', 'reset-image'].includes(
+        String(b.action),
+      )
     )
       try {
         await pruneUnusedMedia(stale);
@@ -332,6 +322,11 @@ export async function POST(req: Request) {
     if (e instanceof ImageValidationCancelledError)
       return R.json({ error: 'Request cancelled' }, { status: 408 });
     if (e instanceof ImageValidationError) return R.json({ error: e.message }, { status: 400 });
+    if (e instanceof UndoOverwriteConfirmationError)
+      return R.json(
+        { error: e.message, requiresConfirmation: true },
+        { status: 409 },
+      );
     return R.json({ error: publicActionError(e, 'Save failed') }, { status: 400 });
   } finally {
     deadline.dispose();

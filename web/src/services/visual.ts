@@ -1,6 +1,17 @@
 import { errorOf } from './api/client';
 import type { VisualData } from '@/shared/types/visual';
 
+export class VisualActionError extends Error {
+  status: number;
+  requiresConfirmation: boolean;
+  constructor(message: string, status: number, requiresConfirmation = false) {
+    super(message);
+    this.name = 'VisualActionError';
+    this.status = status;
+    this.requiresConfirmation = requiresConfirmation;
+  }
+}
+
 /** POST /api/visual. Response replaces the client state, as before. */
 export async function saveVisual(body: Record<string, unknown>): Promise<VisualData> {
   const response = await fetch('/api/visual', {
@@ -9,7 +20,19 @@ export async function saveVisual(body: Record<string, unknown>): Promise<VisualD
     body: JSON.stringify(body),
   });
   const payload: unknown = await response.json();
-  if (!response.ok) throw Error(errorOf(payload, 'Save failed'));
+  if (!response.ok) {
+    const requiresConfirmation = Boolean(
+      payload &&
+        typeof payload === 'object' &&
+        'requiresConfirmation' in payload &&
+        (payload as { requiresConfirmation?: unknown }).requiresConfirmation === true,
+    );
+    throw new VisualActionError(
+      errorOf(payload, 'Save failed'),
+      response.status,
+      requiresConfirmation,
+    );
+  }
   return payload as VisualData;
 }
 

@@ -4,8 +4,33 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useVisual } from '@/shared/context/visual';
-import { signOut } from '@/services/visual';
-import { isPageId } from '@/shared/utils/section-copy';
+import { VisualActionError, signOut } from '@/services/visual';
+import {
+  PAGE_LABELS,
+  isPageId,
+  restoreBackupKey,
+  type PageId,
+} from '@/shared/utils/section-copy';
+
+function hasMeaningfulBackupPayload(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return false;
+    const hasKeys = (field: unknown) =>
+      Boolean(field && typeof field === 'object' && !Array.isArray(field) && Object.keys(field).length > 0);
+    return (
+      hasKeys(parsed.visualCopy) ||
+      hasKeys(parsed.visualImages) ||
+      hasKeys(parsed.galleryPhotos) ||
+      hasKeys(parsed.removedPhotos) ||
+      parsed.hadLayout === true ||
+      parsed.restoredBefore === false
+    );
+  } catch {
+    return false;
+  }
+}
 import { useModalFocus } from '../use-modal-focus';
 import { Pencil } from './icons';
 import { TextControls } from './text-controls';
@@ -42,11 +67,25 @@ export function VisualToolbar() {
   }, []);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [restorePage, setRestorePage] = useState<PageId | null>(null);
+  const [restoreError, setRestoreError] = useState('');
+  const [undoConfirmPage, setUndoConfirmPage] = useState<PageId | null>(null);
+  const [undoError, setUndoError] = useState('');
+  const [restoreStatus, setRestoreStatus] = useState('');
   const [marks, setMarks] = useState<Mark[]>([]);
   const [mounted, setMounted] = useState(false);
   const [hoverKey, setHoverKey] = useState('');
   const openerKey = useRef('');
+  const restoreOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const undoOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const restoreInFlight = useRef(false);
   const lastMarks = useRef('');
+
+  const rawPage = pathname === '/' ? 'home' : pathname.slice(1);
+  const currentPage: PageId | null = isPageId(rawPage) ? rawPage : null;
+  const canUndoRestore = Boolean(
+    currentPage && hasMeaningfulBackupPayload(data.visualCopy[restoreBackupKey(currentPage)]),
+  );
 
   const dirty = Boolean(target && (target.kind === 'text' ? textDirty : draft.length > 0));
 
@@ -76,6 +115,30 @@ export function VisualToolbar() {
       : null;
   });
 
+  const closeRestoreModal = useCallback(() => {
+    if (restoreInFlight.current) return;
+    setRestorePage(null);
+    setRestoreError('');
+  }, []);
+
+  const closeUndoModal = useCallback(() => {
+    if (restoreInFlight.current) return;
+    setUndoConfirmPage(null);
+    setUndoError('');
+  }, []);
+
+  const restoreModalRef = useModalFocus(
+    Boolean(restorePage),
+    closeRestoreModal,
+    () => restoreOpenerRef.current,
+  );
+
+  const undoModalRef = useModalFocus(
+    Boolean(undoConfirmPage),
+    closeUndoModal,
+    () => undoOpenerRef.current,
+  );
+
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
@@ -83,6 +146,11 @@ export function VisualToolbar() {
     updateDraft('');
     handleDirtyChange(false);
     setError('');
+    setRestorePage(null);
+    setRestoreError('');
+    setUndoConfirmPage(null);
+    setUndoError('');
+    setRestoreStatus('');
     setReorderMode(false);
     delete document.documentElement.dataset.veReorderMode;
   }, [pathname, editing, handleDirtyChange, updateDraft]);
@@ -241,6 +309,8 @@ export function VisualToolbar() {
       if (
         document.documentElement.dataset.veReorderMode === 'true' ||
         target ||
+        restorePage ||
+        undoConfirmPage ||
         (e.target instanceof Element &&
           e.target.closest(
             '.ve-modal,.ve-toolbar,.ve-section-tools,.ve-gallery-actions,.ve-gallery-remove,.ve-order-control',
@@ -257,7 +327,7 @@ export function VisualToolbar() {
       openEditorFor(el);
     };
     const keyDown = (e: KeyboardEvent) => {
-      if (target || e.key !== 'F2') return;
+      if (target || restorePage || undoConfirmPage || e.key !== 'F2') return;
       const el = findInteractiveOrDirect(e);
       if (!el || el.closest('dialog,[inert],details:not([open]) > :not(summary)')) return;
       e.preventDefault();
@@ -274,7 +344,7 @@ export function VisualToolbar() {
       document.removeEventListener('click', click, true);
       document.removeEventListener('keydown', keyDown, true);
     };
-  }, [editing, admin, pathname, target, handleDirtyChange, updateDraft]);
+  }, [editing, admin, pathname, target, restorePage, undoConfirmPage, handleDirtyChange, updateDraft]);
 
   if (!admin || !mounted || pathname.startsWith('/admin')) return null;
 
@@ -289,6 +359,68 @@ export function VisualToolbar() {
     } catch (e) {
       setError(String(e));
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRestorePage() {
+    if (!restorePage || restoreInFlight.current) return;
+    restoreInFlight.current = true;
+    setBusy(true);
+    setRestoreError('');
+    setError('');
+    const pageToRestore = restorePage;
+    try {
+      await save({ action: 'restore-page', page: pageToRestore });
+      setRestorePage(null);
+      setTarget(null);
+      updateDraft('');
+      handleDirtyChange(false);
+      setRestoreStatus(
+        `${PAGE_LABELS[pageToRestore]} restored to default. Use Undo restore to recover your previous edits.`,
+      );
+    } catch (e) {
+      setRestoreError(e instanceof Error ? e.message : String(e));
+    } finally {
+      restoreInFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function handleUndoRestore(pageToRecover: PageId, confirmOverwrite = false) {
+    if (restoreInFlight.current) return;
+    if (!confirmOverwrite && !confirmDiscard()) return;
+    restoreInFlight.current = true;
+    setBusy(true);
+    setError('');
+    setUndoError('');
+    setRestoreStatus('');
+    try {
+      await save({
+        action: 'undo-restore-page',
+        page: pageToRecover,
+        confirmOverwrite,
+      });
+      setUndoConfirmPage(null);
+      setTarget(null);
+      updateDraft('');
+      handleDirtyChange(false);
+      setRestoreStatus(`Recovered previous edits for ${PAGE_LABELS[pageToRecover]}.`);
+    } catch (e) {
+      if (
+        !confirmOverwrite &&
+        e instanceof VisualActionError &&
+        (e.requiresConfirmation || e.status === 409)
+      ) {
+        setUndoConfirmPage(pageToRecover);
+        setUndoError('');
+      } else if (confirmOverwrite) {
+        setUndoError(e instanceof Error ? e.message : String(e));
+      } else {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    } finally {
+      restoreInFlight.current = false;
       setBusy(false);
     }
   }
@@ -343,36 +475,35 @@ export function VisualToolbar() {
             {reorderMode ? 'Done moving' : 'Move items'}
           </button>
         )}
-        {editing && (
+        {editing && currentPage && (
           <button
+            ref={restoreOpenerRef}
+            type="button"
             className="ve-restore"
             disabled={busy}
-            onClick={async () => {
-              const page = pathname === '/' ? 'home' : pathname.slice(1);
-              if (!isPageId(page)) return;
+            onClick={() => {
               if (!confirmDiscard()) return;
-              if (
-                !confirm(
-                  'Restore this page to its original design? Your edits, added sections and added photos on this page will be removed. Reviews, messages and bookings will stay unchanged.',
-                )
-              ) {
-                return;
-              }
-              setBusy(true);
+              setTarget(null);
+              updateDraft('');
+              handleDirtyChange(false);
               setError('');
-              try {
-                await save({ action: 'restore-page', page });
-                setTarget(null);
-                updateDraft('');
-                handleDirtyChange(false);
-              } catch (e) {
-                setError(String(e));
-              } finally {
-                setBusy(false);
-              }
+              setRestoreError('');
+              setRestoreStatus('');
+              setRestorePage(currentPage);
             }}
           >
             Restore to default
+          </button>
+        )}
+        {editing && canUndoRestore && currentPage && (
+          <button
+            ref={undoOpenerRef}
+            type="button"
+            className="ve-undo-restore"
+            disabled={busy}
+            onClick={() => void handleUndoRestore(currentPage, false)}
+          >
+            Undo restore
           </button>
         )}
         <Link
@@ -392,10 +523,21 @@ export function VisualToolbar() {
           Dashboard
         </Link>
         <button onClick={logout}>Sign out</button>
-        {!target && error && <span role="alert">{error}</span>}
+        {!target && !restorePage && !undoConfirmPage && restoreStatus && (
+          <span className="ve-toolbar-status" role="status">
+            {restoreStatus}
+          </span>
+        )}
+        {!target && !restorePage && !undoConfirmPage && error && (
+          <span className="ve-toolbar-error" role="alert">
+            {error}
+          </span>
+        )}
       </div>
       {editing &&
         !target &&
+        !restorePage &&
+        !undoConfirmPage &&
         marks.map((m) => (
           <button
             key={`${m.key}-${m.id}`}
@@ -455,6 +597,140 @@ export function VisualToolbar() {
               />
             )}
             {error && <p role="alert">{error}</p>}
+          </div>
+        </div>
+      )}
+      {editing && restorePage && (
+        <div
+          ref={restoreModalRef}
+          className="ve-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ve-restore-title"
+        >
+          <div className="ve-panel ve-restore-panel">
+            <button
+              type="button"
+              className="ve-x"
+              disabled={busy}
+              onClick={closeRestoreModal}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h2 id="ve-restore-title">Restore {PAGE_LABELS[restorePage]} to default?</h2>
+            <p>
+              This resets visible edits on the <strong>{PAGE_LABELS[restorePage]}</strong> page
+              while keeping hidden sections, uploaded media, and other pages safe.
+            </p>
+            <div className="ve-restore-summary">
+              <div>
+                <h3>What will change</h3>
+                <ul>
+                  <li>
+                    Visible text edits, custom formatting, replaced photos, and added gallery
+                    photos on <strong>{PAGE_LABELS[restorePage]}</strong> will return to default.
+                  </li>
+                  <li>
+                    Visible added or copied sections and custom section ordering on this page will
+                    return to the default page layout.
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <h3>What stays preserved</h3>
+                <ul>
+                  <li>
+                    Hidden and legacy sections on this page (including hidden Private Gallery Tours
+                    sections) and all of their saved content remain preserved.
+                  </li>
+                  <li>
+                    Uploaded image files, client reviews, tour booking requests, contact enquiries,
+                    global navigation order, and all other pages stay untouched.
+                  </li>
+                  <li>
+                    A backup of your current edits is saved automatically so you can click{' '}
+                    <strong>Undo restore</strong> afterward to recover them.
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div className="ve-restore-actions">
+              <button
+                type="button"
+                className="ve-restore-cancel"
+                disabled={busy}
+                onClick={closeRestoreModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="ve-restore-confirm"
+                disabled={busy}
+                onClick={() => void confirmRestorePage()}
+              >
+                {busy ? 'Restoring…' : `Restore ${PAGE_LABELS[restorePage]}`}
+              </button>
+            </div>
+            {restoreError && <p role="alert">{restoreError}</p>}
+          </div>
+        </div>
+      )}
+      {editing && undoConfirmPage && (
+        <div
+          ref={undoModalRef}
+          className="ve-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ve-undo-title"
+        >
+          <div className="ve-panel ve-restore-panel">
+            <button
+              type="button"
+              className="ve-x"
+              disabled={busy}
+              onClick={closeUndoModal}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h2 id="ve-undo-title">Overwrite newer edits on {PAGE_LABELS[undoConfirmPage]}?</h2>
+            <p>
+              Newer changes have been saved on <strong>{PAGE_LABELS[undoConfirmPage]}</strong>{' '}
+              since the last restore. Undoing the restore will replace those newer visible edits
+              with the earlier pre-restore backup snapshot.
+            </p>
+            <div className="ve-restore-summary">
+              <div>
+                <h3>What stays preserved</h3>
+                <ul>
+                  <li>
+                    Hidden and legacy sections, uploaded media files, client reviews, bookings,
+                    enquiries, global navigation, and all other pages remain untouched.
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div className="ve-restore-actions">
+              <button
+                type="button"
+                className="ve-restore-cancel"
+                disabled={busy}
+                onClick={closeUndoModal}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="ve-restore-confirm"
+                disabled={busy}
+                onClick={() => void handleUndoRestore(undoConfirmPage, true)}
+              >
+                {busy ? 'Recovering…' : 'Overwrite and undo restore'}
+              </button>
+            </div>
+            {undoError && <p role="alert">{undoError}</p>}
           </div>
         </div>
       )}
