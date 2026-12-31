@@ -11,7 +11,6 @@ import * as sqlStore from './store-sql';
 import { cookies } from 'next/headers';
 import type { Store } from './store-common';
 import { mergePerspectives } from './merge-perspectives';
-import { applyClientRevisions } from './client-revisions';
 import {
   AuthStateUnavailableError,
   configured,
@@ -33,14 +32,14 @@ function useSqlServer(): boolean {
 const useSql = useSqlServer();
 
 export async function read(): Promise<Store> {
-  return applyClientRevisions(mergePerspectives(await (useSql ? sqlStore.read() : jsonStore.read())));
+  return mergePerspectives(await (useSql ? sqlStore.read() : jsonStore.read()));
 }
 
 export function change<T>(
   fn: (s: Store) => T | Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
-  const merged = (s: Store) => fn(applyClientRevisions(mergePerspectives(s)));
+  const merged = (s: Store) => fn(mergePerspectives(s));
   return useSql ? sqlStore.change(merged, signal) : jsonStore.change(merged, signal);
 }
 
@@ -58,7 +57,7 @@ export async function changeAuthorized<T>(
     throw new SessionAuthorizationError();
   }
   if (tokenVersion === null) throw new SessionAuthorizationError();
-  const merged = (s: Store) => fn(applyClientRevisions(mergePerspectives(s)));
+  const merged = (s: Store) => fn(mergePerspectives(s));
   try {
     return await (useSql
       ? sqlStore.change(merged, signal, tokenVersion)

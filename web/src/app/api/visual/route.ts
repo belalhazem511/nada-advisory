@@ -26,27 +26,24 @@ import {
   ImageValidationError,
   validateImageDataUrl,
 } from '../../../../lib/image-validation';
+import { HOME_DEFAULTS } from '../../../shared/constants/home-layout';
 import types from '../../../../lib/section-types.json';
 import { randomUUID } from 'node:crypto';
-import {
-  PAGE_IDS,
-  SECTION_LEGACY_COPY_IDS,
-  effectiveLayout,
-  isCopyCompatible,
-  isPageId,
-  isStructuralSection,
-} from '../../../shared/utils/section-copy';
-import { textStyleKey, validateTextStyle, removableText } from '../../../shared/utils/text-style';
 import { logSafeError } from '../../../../lib/safe-logging.mjs';
 import { OperationBusyError } from '../../../../lib/operation-gate.mjs';
 export const runtime = 'nodejs';
-const pages: readonly string[] = PAGE_IDS;
+const pages = ['home', 'about', 'services', 'private-gallery-tours', 'contact'];
 const galleryTypes = new Set(['home-2', 'home-4', 'home-6', 'art-perspectives-3']);
 function validGallery(s: Store, key: string) {
   const [page, id, field, ...rest] = key.split('/');
-  if (!isPageId(page) || field !== 'gallery-photos' || rest.length) return false;
-  const block = effectiveLayout(s.layouts, page).find((entry) => entry.id === id);
-  return !!block && galleryTypes.has(block.type);
+  if (!pages.includes(page) || field !== 'gallery-photos' || rest.length) return false;
+  const type = s.layouts?.[page] ? s.layouts[page].find((block) => block.id === id)?.type : id;
+  return (
+    !!type &&
+    galleryTypes.has(type) &&
+    (!!s.layouts?.[page] ||
+      (page === 'home' ? HOME_DEFAULTS.includes(type) : type.startsWith(page + '-')))
+  );
 }
 const publicData = (s: Store) => ({
   copy: s.copy,
@@ -87,80 +84,7 @@ export async function POST(req: Request) {
     // residual revoke-to-commit race is documented.
     if (!(await authorized())) throw new AuthorizationError(403);
     const out = await changeAuthorized(async (s) => {
-      if (b.action === 'copy-section') {
-        if (
-          !isPageId(b.page) ||
-          !isPageId(b.destination) ||
-          typeof b.id !== 'string' ||
-          !/^[a-zA-Z0-9_-]{1,100}$/.test(b.id)
-        ) {
-          throw Error('Invalid section request');
-        }
-        const source = effectiveLayout(s.layouts, b.page).find((x) => x.id === b.id);
-        if (!source) throw Error('Invalid section');
-        if (isStructuralSection(source.type)) {
-          throw Error('Structural sections cannot be copied');
-        }
-        if (!isCopyCompatible(source.type, b.destination)) {
-          throw Error('This section cannot be copied to the selected destination page');
-        }
-        const destinationBlocks = effectiveLayout(s.layouts, b.destination);
-        if (destinationBlocks.length >= 50) {
-          throw Error('Maximum 50 sections reached');
-        }
-        let insertIndex = destinationBlocks.length;
-        if (b.afterId !== undefined && b.afterId !== 'end') {
-          if (b.afterId === 'start') {
-            insertIndex = 0;
-          } else if (typeof b.afterId === 'string') {
-            const idx = destinationBlocks.findIndex((x) => x.id === b.afterId);
-            if (idx < 0) throw Error('Invalid section placement');
-            insertIndex = idx + 1;
-          } else {
-            throw Error('Invalid section placement');
-          }
-        }
-        let id = randomUUID();
-        while (destinationBlocks.some((x) => x.id === id)) id = randomUUID();
-        const from = `${b.page}/${source.id}/`;
-        const to = `${b.destination}/${id}/`;
-        const records = [
-          (s.visualCopy ??= {}),
-          (s.visualImages ??= {}),
-          (s.galleryPhotos ??= {}),
-          (s.removedPhotos ??= {}),
-        ] as Record<string, string | string[]>[];
-        const staged: Array<{ record: Record<string, string | string[]>; key: string; value: string | string[] }> = [];
-        for (const record of records) {
-          for (const [key, value] of Object.entries(record)) {
-            if (!key.startsWith(from)) continue;
-            const targetKey = to + key.slice(from.length);
-            if (targetKey.length > 350) throw Error('Copied field key exceeds maximum length');
-            staged.push({
-              record,
-              key: targetKey,
-              value: Array.isArray(value) ? [...value] : value,
-            });
-          }
-        }
-        const text = (s.visualCopy ??= {});
-        if (!s.restoredPages?.[b.page]) {
-          for (const field of SECTION_LEGACY_COPY_IDS[source.type] ?? []) {
-            if (s.copy[field] === undefined || text[from + field] !== undefined) continue;
-            const targetKey = to + field;
-            if (targetKey.length > 350) throw Error('Copied field key exceeds maximum length');
-            staged.push({ record: text, key: targetKey, value: s.copy[field] });
-          }
-        }
-        for (const item of staged) {
-          if (item.record[item.key] === undefined) {
-            item.record[item.key] = item.value;
-          }
-        }
-        const nextBlocks = [...destinationBlocks];
-        nextBlocks.splice(insertIndex, 0, { id, type: source.type, hidden: false });
-        (s.layouts ??= {})[b.destination] = nextBlocks;
-      } else if (b.action === 'restore-page') {
+      if (b.action === 'restore-page') {
         if (!pages.includes(b.page)) throw Error('Invalid page');
         const prefix = b.page + '/';
         delete (s.layouts ??= {})[b.page];
@@ -226,24 +150,9 @@ export async function POST(req: Request) {
           if (value.length > 10000) throw Error('Order too long');
           (s.visualCopy ??= {})[b.key] = value;
         } else if (b.action === 'text') {
-          if (b.key.startsWith('global/site:') || /\/(order|style|layout):/.test(b.key))
+          if (b.key === 'global/site:perspectives-merged-v1' || b.key.includes('/order:'))
             throw Error('Reserved field');
           if (typeof b.value !== 'string' || b.value.length > 10000) throw Error('Invalid text');
-          if (b.format !== undefined) {
-            const format = validateTextStyle(b.format);
-            if (format.hidden && !removableText(b.key)) {
-              throw Error('This text is structural and cannot be removed');
-            }
-            const styleKey = textStyleKey(b.key);
-            if (styleKey.length > 350 || !/^[\w./:-]+$/.test(styleKey)) {
-              throw Error('Invalid style field');
-            }
-            if (Object.keys(format).length === 0) {
-              delete (s.visualCopy ??= {})[styleKey];
-            } else {
-              (s.visualCopy ??= {})[styleKey] = JSON.stringify(format);
-            }
-          }
           (s.visualCopy ??= {})[b.key] = b.value;
         } else if (b.action === 'image' || b.action === 'add-gallery-photo') {
           if (
