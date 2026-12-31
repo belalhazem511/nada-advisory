@@ -1,12 +1,464 @@
 'use client';
-import {useEffect,useState,useRef} from 'react';
-import {createPortal} from 'react-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import {usePathname} from 'next/navigation';
-import {useVisual} from '@/shared/context/visual';
-import {signOut} from '@/services/visual';
-import {useModalFocus} from '../use-modal-focus';
-import {Pencil} from './icons';
-import {ImagePicker} from './image-picker';
-type Target={key:string;kind:'text'|'image';value:string};
-export function VisualToolbar(){const pathname=usePathname();const {admin,editing,setEditing,save,data}=useVisual();const [reorderMode,setReorderMode]=useState(false);const [target,setTarget]=useState<Target|null>(null);const [draft,setDraft]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [marks,setMarks]=useState<{key:string;kind:'text'|'image';value:string;x:number;y:number;id:number}[]>([]);const [mounted,setMounted]=useState(false);const showAll=false;const [hoverKey,setHoverKey]=useState('');const openerKey=useRef('');const lastMarks=useRef('');const targetRef=useModalFocus(!!target,()=>setTarget(null),()=>{const k=openerKey.current;return k?Array.from(document.querySelectorAll<HTMLElement>('[data-ve-key]')).find(el=>el.getAttribute('data-ve-key')===k)??null:null});useEffect(()=>setMounted(true),[]);useEffect(()=>{setReorderMode(false);delete document.documentElement.dataset.veReorderMode},[pathname,editing]);useEffect(()=>{if(!admin||!editing)return;const open=(e:Event)=>{setTarget((e as CustomEvent<Target>).detail);setDraft("");setError("")};window.addEventListener("nada-edit-image",open);return()=>window.removeEventListener("nada-edit-image",open)},[admin,editing]);useEffect(()=>{if(admin&&new URLSearchParams(location.search).get("edit")==="1"){setEditing(true);history.replaceState(null,"",pathname)}},[admin,pathname,setEditing]);useEffect(()=>{if(!editing||!admin||pathname.startsWith('/admin'))return;let frame=0;const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const items=Array.from(document.querySelectorAll<HTMLElement>('[data-ve-text],[data-ve-image]'));const occupied:{x:number;y:number}[]=[];const next=items.flatMap((el,id)=>{const r=el.getBoundingClientRect();if(r.width<2||r.height<2||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth||el.closest('dialog,[inert],details:not([open]) > :not(summary)')||getComputedStyle(el).visibility==='hidden')return []; const kind=el.dataset.veText!==undefined?'text' as const:'image' as const;let x=Math.max(4,Math.min(innerWidth-34,r.right+(kind==='text'?-16:-36))),y=Math.max(4,Math.min(innerHeight-34,r.top+(kind==='text'?0:10)));while(occupied.some(p=>Math.abs(p.x-x)<32&&Math.abs(p.y-y)<32)&&x>=38)x-=34;if(occupied.some(p=>Math.abs(p.x-x)<32&&Math.abs(p.y-y)<32))y=Math.max(4,y-34);occupied.push({x,y});return [{key:(el.dataset.veText??el.dataset.veImage)!,kind,value:kind==='text'?(el.dataset.veValue??el.textContent??''):(el.dataset.veSource??''),x,y,id}]});const signature=next.map(m=>m.key+':'+m.kind+':'+m.x+':'+m.y+':'+m.value).join('|');if(signature!==lastMarks.current){lastMarks.current=signature;setMarks(next)}})};update();const timer=setInterval(update,1000);window.addEventListener('scroll',update,true);window.addEventListener('resize',update);return()=>{clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener('scroll',update,true);window.removeEventListener('resize',update)}},[editing,admin,pathname,data]);useEffect(()=>{if(!editing||!admin||pathname.startsWith('/admin'))return;const find=(e:Event)=>{const el=e.target instanceof Element?e.target.closest<HTMLElement>('[data-ve-text],[data-ve-image]'):null;return el};const hover=(e:Event)=>{const el=find(e);if(el)setHoverKey(el.dataset.veText??el.dataset.veImage??'');else if(!(e.target instanceof Element&&e.target.closest('.ve-pencil')))setHoverKey('')};const click=(e:MouseEvent)=>{if(document.documentElement.dataset.veReorderMode==='true'||target||e.target instanceof Element&&e.target.closest('.ve-modal,.ve-toolbar,.ve-section-tools,.ve-gallery-actions,.ve-gallery-remove,.ve-order-control'))return;const el=find(e);if(!el||el.closest('dialog,[inert],details:not([open]) > :not(summary)'))return;e.preventDefault();e.stopPropagation();const kind=el.dataset.veText!==undefined?'text':'image';const value=kind==='text'?el.dataset.veValue??el.textContent??'':el.dataset.veSource??'';openerKey.current=(el.dataset.veText??el.dataset.veImage)!;setTarget({key:(el.dataset.veText??el.dataset.veImage)!,kind,value});setDraft(kind==='text'?value:'');setError('')};document.addEventListener('pointerover',hover);document.addEventListener('focusin',hover);document.addEventListener('click',click,true);return()=>{document.removeEventListener('pointerover',hover);document.removeEventListener('focusin',hover);document.removeEventListener('click',click,true)}},[editing,admin,pathname,target]);if(!admin||!mounted||pathname.startsWith('/admin'))return null;async function perform(body:Record<string,unknown>){setBusy(true);setError('');try{await save(body);setTarget(null)}catch(e){setError(String(e))}finally{setBusy(false)}}async function logout(){try{await signOut();location.assign('/')}catch(e){setError(String(e))}}return createPortal(<><div className="ve-toolbar" role="region" aria-label="Website editing controls"><span className="ve-mode-label">{editing?"Editing your website":"Visitor preview"}</span><button onClick={()=>{setEditing(!editing);setTarget(null);setReorderMode(false);delete document.documentElement.dataset.veReorderMode}}>{editing?'Preview':'Edit website'}</button>{editing&&<button className="ve-move-mode" aria-pressed={reorderMode} onClick={()=>{setTarget(null);setReorderMode(!reorderMode);if(reorderMode)delete document.documentElement.dataset.veReorderMode;else document.documentElement.dataset.veReorderMode='true';window.dispatchEvent(new Event('nada-order-mode'))}}>{reorderMode?'Done moving':'Move items'}</button>}{editing&&<button className="ve-restore" disabled={busy} onClick={async()=>{const page=pathname==='/'?'home':pathname.slice(1);if(!['home','about','services','art-perspectives','private-gallery-tours','contact'].includes(page))return;if(!confirm('Restore this page to its original design? Your edits, added sections and added photos on this page will be removed. Reviews, messages and bookings will stay unchanged.'))return;setBusy(true);setError('');try{await save({action:'restore-page',page});setTarget(null)}catch(e){setError(String(e))}finally{setBusy(false)}}}>Restore to default</button>}<Link href="/admin/reviews">Reviews</Link><Link href="/admin">Dashboard</Link><button onClick={logout}>Sign out</button>{!target&&error&&<span role="alert">{error}</span>}</div>{editing&&!target&&marks.map(m=><button key={`${m.key}-${m.id}`} data-ve-key={m.key} className={`ve-pencil ${showAll||hoverKey===m.key?"ve-pencil-visible":""}`} style={{left:m.x,top:m.y}} title={m.kind==='text'?'Edit text':'Replace image'} aria-label={m.kind==='text'?'Edit text':'Replace image'} onClick={()=>{openerKey.current=m.key;setTarget(m);setDraft(m.kind==='text'?m.value:'');setError('')}}><Pencil/></button>)}{editing&&target&&<div ref={targetRef} className="ve-modal" role="dialog" aria-modal="true" aria-label={target.kind==='text'?'Edit text':'Replace image'}><div className="ve-panel"><button className="ve-x" onClick={()=>setTarget(null)} aria-label="Close">×</button><h2>{target.kind==='text'?'Edit text':'Replace photo'}</h2><p>{target.kind==='text'?'Change the words below, then save.':'Choose a photo from your device.'}</p>{target.kind==='text'?<><textarea autoFocus aria-label="Website text" value={draft} onChange={e=>setDraft(e.target.value)} rows={6} maxLength={10000}/><button disabled={busy} onClick={()=>perform({action:'text',key:target.key,value:draft})}>{busy?"Saving…":"Save text"}</button></>:<ImagePicker busy={busy} draft={draft} value={target.value} onDraft={setDraft} onError={setError} onSave={()=>perform({action:'image',key:target.key,data:draft})} onReset={()=>perform({action:'reset-image',key:target.key})}/>}{error&&<p role="alert">{error}</p>}</div></div>}</>,document.body)}
+import { usePathname } from 'next/navigation';
+import { useVisual } from '@/shared/context/visual';
+import { signOut } from '@/services/visual';
+import { isPageId } from '@/shared/utils/section-copy';
+import { useModalFocus } from '../use-modal-focus';
+import { Pencil } from './icons';
+import { TextControls } from './text-controls';
+import { ImagePicker } from './image-picker';
+
+type Target = { key: string; kind: 'text' | 'image'; value: string };
+type Mark = Target & { x: number; y: number; id: number; interactive: boolean };
+
+function readTargetFromElement(el: HTMLElement): Target {
+  const kind = el.dataset.veText !== undefined ? 'text' : 'image';
+  const value =
+    kind === 'text' ? (el.dataset.veValue ?? el.textContent ?? '') : (el.dataset.veSource ?? '');
+  return { key: (el.dataset.veText ?? el.dataset.veImage)!, kind, value };
+}
+
+export function VisualToolbar() {
+  const pathname = usePathname();
+  const { admin, editing, setEditing, save, data } = useVisual();
+  const [reorderMode, setReorderMode] = useState(false);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [draft, setDraft] = useState('');
+  const [textDirty, setTextDirty] = useState(false);
+  const textDirtyRef = useRef(false);
+  const draftRef = useRef('');
+  const targetRefState = useRef<Target | null>(null);
+  targetRefState.current = target;
+  const handleDirtyChange = useCallback((next: boolean) => {
+    textDirtyRef.current = next;
+    setTextDirty(next);
+  }, []);
+  const updateDraft = useCallback((next: string) => {
+    draftRef.current = next;
+    setDraft(next);
+  }, []);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [mounted, setMounted] = useState(false);
+  const [hoverKey, setHoverKey] = useState('');
+  const openerKey = useRef('');
+  const lastMarks = useRef('');
+
+  const dirty = Boolean(target && (target.kind === 'text' ? textDirty : draft.length > 0));
+
+  const confirmDiscard = useCallback(() => {
+    const t = targetRefState.current;
+    const currentlyDirty = Boolean(
+      t && (t.kind === 'text' ? textDirtyRef.current : draftRef.current.length > 0),
+    );
+    if (!currentlyDirty) return true;
+    return confirm('You have unsaved changes. Discard them?');
+  }, []);
+
+  const closeTarget = useCallback(() => {
+    if (!confirmDiscard()) return;
+    setTarget(null);
+    updateDraft('');
+    handleDirtyChange(false);
+    setError('');
+  }, [confirmDiscard, handleDirtyChange, updateDraft]);
+
+  const targetRef = useModalFocus(Boolean(target), closeTarget, () => {
+    const k = openerKey.current;
+    return k
+      ? (Array.from(document.querySelectorAll<HTMLElement>('[data-ve-key]')).find(
+          (el) => el.getAttribute('data-ve-key') === k,
+        ) ?? null)
+      : null;
+  });
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    setTarget(null);
+    updateDraft('');
+    handleDirtyChange(false);
+    setError('');
+    setReorderMode(false);
+    delete document.documentElement.dataset.veReorderMode;
+  }, [pathname, editing, handleDirtyChange, updateDraft]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!admin || !editing) return;
+    const open = (e: Event) => {
+      const detail = (e as CustomEvent<Target>).detail;
+      setTarget(detail);
+      updateDraft(detail.kind === 'text' ? detail.value : '');
+      handleDirtyChange(false);
+      setError('');
+    };
+    window.addEventListener('nada-edit-image', open);
+    return () => window.removeEventListener('nada-edit-image', open);
+  }, [admin, editing, handleDirtyChange, updateDraft]);
+
+  useEffect(() => {
+    if (admin && new URLSearchParams(location.search).get('edit') === '1') {
+      setEditing(true);
+      const url = new URL(location.href);
+      url.searchParams.delete('edit');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  }, [admin, pathname, setEditing]);
+
+  useEffect(() => {
+    if (!editing || !admin || pathname.startsWith('/admin')) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const items = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-ve-text],[data-ve-image]'),
+        );
+        const occupied: { x: number; y: number }[] = [];
+        const next: Mark[] = items.flatMap((el, id) => {
+          const r = el.getBoundingClientRect();
+          if (
+            r.width < 2 ||
+            r.height < 2 ||
+            r.bottom < 0 ||
+            r.top > innerHeight ||
+            r.right < 0 ||
+            r.left > innerWidth ||
+            el.closest('dialog,[inert],details:not([open]) > :not(summary)') ||
+            getComputedStyle(el).visibility === 'hidden'
+          ) {
+            return [];
+          }
+          const kind = el.dataset.veText !== undefined ? ('text' as const) : ('image' as const);
+          const interactiveParent =
+            kind === 'text' ? el.closest<HTMLElement>('a,button,label,summary') : null;
+          const interactive = Boolean(interactiveParent);
+          const inChromeBar = Boolean(el.closest('header,nav,footer'));
+          let x: number;
+          let y: number;
+          if (interactive && inChromeBar && interactiveParent) {
+            const pr = interactiveParent.getBoundingClientRect();
+            x = Math.max(4, Math.min(innerWidth - 34, pr.left + pr.width / 2 - 16));
+            y = pr.top >= 40 ? pr.top - 34 : Math.min(innerHeight - 34, pr.bottom + 4);
+          } else if (interactive && interactiveParent) {
+            const pr = interactiveParent.getBoundingClientRect();
+            x = Math.max(4, Math.min(innerWidth - 34, pr.right + 6));
+            y = Math.max(4, Math.min(innerHeight - 34, pr.top + (pr.height - 32) / 2));
+          } else {
+            x = Math.max(
+              4,
+              Math.min(innerWidth - 34, r.right + (kind === 'text' ? -16 : -36)),
+            );
+            y = Math.max(4, Math.min(innerHeight - 34, r.top + (kind === 'text' ? 0 : 10)));
+          }
+          while (occupied.some((p) => Math.abs(p.x - x) < 32 && Math.abs(p.y - y) < 32) && x >= 38) {
+            x -= 34;
+          }
+          if (occupied.some((p) => Math.abs(p.x - x) < 32 && Math.abs(p.y - y) < 32)) {
+            y =
+              interactive && inChromeBar && interactiveParent && interactiveParent.getBoundingClientRect().top < 40
+                ? Math.min(innerHeight - 34, y + 34)
+                : Math.max(4, y - 34);
+          }
+          occupied.push({ x, y });
+          const t = readTargetFromElement(el);
+          return [{ ...t, x, y, id, interactive }];
+        });
+        const signature = next
+          .map((m) => `${m.key}:${m.kind}:${m.interactive ? 1 : 0}:${m.x}:${m.y}:${m.value}`)
+          .join('|');
+        if (signature !== lastMarks.current) {
+          lastMarks.current = signature;
+          setMarks(next);
+        }
+      });
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    const observer = new MutationObserver(update);
+    for (const root of [
+      document.getElementById('main-content'),
+      document.querySelector('header.header'),
+      document.querySelector('footer.footer'),
+    ]) {
+      if (root) observer.observe(root, { childList: true, subtree: true, attributes: true });
+    }
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [editing, admin, pathname, data]);
+
+  useEffect(() => {
+    if (!editing || !admin || pathname.startsWith('/admin')) return;
+    const findDirect = (e: Event) =>
+      e.target instanceof Element
+        ? e.target.closest<HTMLElement>('[data-ve-text],[data-ve-image]')
+        : null;
+    const findInteractiveOrDirect = (e: Event) => {
+      const direct = findDirect(e);
+      if (direct) return direct;
+      if (!(e.target instanceof Element)) return null;
+      return (
+        e.target
+          .closest('a,button,label,summary')
+          ?.querySelector<HTMLElement>('[data-ve-text]') ?? null
+      );
+    };
+    const hover = (e: Event) => {
+      const el = findInteractiveOrDirect(e);
+      if (el) setHoverKey(el.dataset.veText ?? el.dataset.veImage ?? '');
+      else if (!(e.target instanceof Element && e.target.closest('.ve-pencil'))) setHoverKey('');
+    };
+    const openEditorFor = (el: HTMLElement) => {
+      const next = readTargetFromElement(el);
+      openerKey.current = next.key;
+      setTarget(next);
+      updateDraft(next.kind === 'text' ? next.value : '');
+      handleDirtyChange(false);
+      setError('');
+    };
+    const click = (e: MouseEvent) => {
+      if (
+        document.documentElement.dataset.veReorderMode === 'true' ||
+        target ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            '.ve-modal,.ve-toolbar,.ve-section-tools,.ve-gallery-actions,.ve-gallery-remove,.ve-order-control',
+          ))
+      ) {
+        return;
+      }
+      const el = findDirect(e);
+      if (!el || el.closest('a,button,label,summary,dialog,[inert],details:not([open]) > :not(summary)')) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      openEditorFor(el);
+    };
+    const keyDown = (e: KeyboardEvent) => {
+      if (target || e.key !== 'F2') return;
+      const el = findInteractiveOrDirect(e);
+      if (!el || el.closest('dialog,[inert],details:not([open]) > :not(summary)')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openEditorFor(el);
+    };
+    document.addEventListener('pointerover', hover);
+    document.addEventListener('focusin', hover);
+    document.addEventListener('click', click, true);
+    document.addEventListener('keydown', keyDown, true);
+    return () => {
+      document.removeEventListener('pointerover', hover);
+      document.removeEventListener('focusin', hover);
+      document.removeEventListener('click', click, true);
+      document.removeEventListener('keydown', keyDown, true);
+    };
+  }, [editing, admin, pathname, target, handleDirtyChange, updateDraft]);
+
+  if (!admin || !mounted || pathname.startsWith('/admin')) return null;
+
+  async function perform(body: Record<string, unknown>) {
+    setBusy(true);
+    setError('');
+    try {
+      await save(body);
+      setTarget(null);
+      updateDraft('');
+      handleDirtyChange(false);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    if (!confirmDiscard()) return;
+    try {
+      sessionStorage.removeItem('nada-editing');
+    } catch {}
+    try {
+      await signOut();
+      location.assign('/');
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  return createPortal(
+    <>
+      <div className="ve-toolbar" role="region" aria-label="Website editing controls">
+        <span className="ve-mode-label">
+          {editing ? 'Editing your website' : 'Visitor preview'}
+        </span>
+        <button
+          onClick={() => {
+            if (!confirmDiscard()) return;
+            setEditing(!editing);
+            setTarget(null);
+            updateDraft('');
+            handleDirtyChange(false);
+            setReorderMode(false);
+            delete document.documentElement.dataset.veReorderMode;
+          }}
+        >
+          {editing ? 'Preview' : 'Edit website'}
+        </button>
+        {editing && (
+          <button
+            className="ve-move-mode"
+            aria-pressed={reorderMode}
+            onClick={() => {
+              if (!confirmDiscard()) return;
+              setTarget(null);
+              updateDraft('');
+              handleDirtyChange(false);
+              setReorderMode(!reorderMode);
+              if (reorderMode) delete document.documentElement.dataset.veReorderMode;
+              else document.documentElement.dataset.veReorderMode = 'true';
+              window.dispatchEvent(new Event('nada-order-mode'));
+            }}
+          >
+            {reorderMode ? 'Done moving' : 'Move items'}
+          </button>
+        )}
+        {editing && (
+          <button
+            className="ve-restore"
+            disabled={busy}
+            onClick={async () => {
+              const page = pathname === '/' ? 'home' : pathname.slice(1);
+              if (!isPageId(page)) return;
+              if (!confirmDiscard()) return;
+              if (
+                !confirm(
+                  'Restore this page to its original design? Your edits, added sections and added photos on this page will be removed. Reviews, messages and bookings will stay unchanged.',
+                )
+              ) {
+                return;
+              }
+              setBusy(true);
+              setError('');
+              try {
+                await save({ action: 'restore-page', page });
+                setTarget(null);
+                updateDraft('');
+                handleDirtyChange(false);
+              } catch (e) {
+                setError(String(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Restore to default
+          </button>
+        )}
+        <Link
+          href="/admin/reviews"
+          onClick={(e) => {
+            if (!confirmDiscard()) e.preventDefault();
+          }}
+        >
+          Reviews
+        </Link>
+        <Link
+          href="/admin"
+          onClick={(e) => {
+            if (!confirmDiscard()) e.preventDefault();
+          }}
+        >
+          Dashboard
+        </Link>
+        <button onClick={logout}>Sign out</button>
+        {!target && error && <span role="alert">{error}</span>}
+      </div>
+      {editing &&
+        !target &&
+        marks.map((m) => (
+          <button
+            key={`${m.key}-${m.id}`}
+            data-ve-key={m.key}
+            data-ve-interactive={m.interactive ? 'true' : undefined}
+            className={`ve-pencil ${hoverKey === m.key ? 've-pencil-visible' : ''}`}
+            style={{ left: m.x, top: m.y }}
+            title={m.kind === 'text' ? 'Edit text' : 'Replace image'}
+            aria-label={m.kind === 'text' ? 'Edit text' : 'Replace image'}
+            onClick={() => {
+              openerKey.current = m.key;
+              setTarget(m);
+              updateDraft(m.kind === 'text' ? m.value : '');
+              handleDirtyChange(false);
+              setError('');
+            }}
+          >
+            <Pencil />
+          </button>
+        ))}
+      {editing && target && (
+        <div
+          ref={targetRef}
+          className="ve-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={target.kind === 'text' ? 'Edit text' : 'Replace image'}
+        >
+          <div className="ve-panel">
+            <button className="ve-x" onClick={closeTarget} aria-label="Close">
+              ×
+            </button>
+            <h2>{target.kind === 'text' ? 'Edit text' : 'Replace photo'}</h2>
+            <p>
+              {target.kind === 'text'
+                ? 'Change the words or formatting below, then save.'
+                : 'Choose a photo from your device.'}
+            </p>
+            {target.kind === 'text' ? (
+              <TextControls
+                key={target.key}
+                field={target.key}
+                value={target.value}
+                busy={busy}
+                onDirtyChange={handleDirtyChange}
+                onSave={perform}
+              />
+            ) : (
+              <ImagePicker
+                busy={busy}
+                draft={draft}
+                value={target.value}
+                onDraft={updateDraft}
+                onError={setError}
+                onSave={() => perform({ action: 'image', key: target.key, data: draft })}
+                onReset={() => perform({ action: 'reset-image', key: target.key })}
+              />
+            )}
+            {error && <p role="alert">{error}</p>}
+          </div>
+        </div>
+      )}
+    </>,
+    document.body,
+  );
+}
