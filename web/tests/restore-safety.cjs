@@ -736,6 +736,101 @@ const check = async (name, fn) => {
       }
     });
 
+    await check(
+      'Restoring an already-default page never creates an empty snapshot and never overwrites a useful backup',
+      async () => {
+        // Set up contact as already-restored default with zero customizations and no backup.
+        await store.change((s) => {
+          delete s.layouts.contact;
+          s.restoredPages.contact = true;
+          delete s.visualCopy[restoreBackupKey('contact')];
+          for (const k of Object.keys(s.visualCopy)) {
+            if (k.startsWith('contact/')) delete s.visualCopy[k];
+          }
+        });
+        const res = await visual.POST(req({ action: 'restore-page', page: 'contact' }));
+        assert.equal(res.status, 200);
+        const after = await store.read();
+        // Must NOT create an empty backup snapshot!
+        assert.equal(after.visualCopy[restoreBackupKey('contact')], undefined);
+
+        // Stale empty backup snapshot cannot be applied via undo-restore-page and is hidden from publicVisualData.
+        await store.change((s) => {
+          s.visualCopy[restoreBackupKey('contact')] = JSON.stringify({
+            version: 1,
+            page: 'contact',
+            savedAt: '2026-12-31T12:15:59.512Z',
+            hadLayout: false,
+            layout: null,
+            restoredBefore: true,
+            visualCopy: {},
+            visualImages: {},
+            galleryPhotos: {},
+            removedPhotos: {},
+          });
+        });
+        const pub = publicVisualData(await store.read());
+        assert.equal(pub.visualCopy[restoreBackupKey('contact')], undefined);
+        const undoEmpty = await visual.POST(req({ action: 'undo-restore-page', page: 'contact' }));
+        assert.equal(undoEmpty.status, 400);
+      },
+    );
+
+    await check(
+      'Undo restore requires explicit confirmOverwrite=true when newer saved edits exist on the page',
+      async () => {
+        // Make a visible edit on services, restore it (creating a useful backup), then make a NEWER edit.
+        await visual.POST(
+          req({
+            action: 'text',
+            key: 'services/services-1/hero.02.title',
+            value: 'Pre-restore Services Title',
+          }),
+        );
+        const restoreRes = await visual.POST(req({ action: 'restore-page', page: 'services' }));
+        assert.equal(restoreRes.status, 200);
+        const backupBefore = (await store.read()).visualCopy[restoreBackupKey('services')];
+        assert.ok(backupBefore);
+
+        // Save newer content after restore.
+        const newerEditRes = await visual.POST(
+          req({
+            action: 'text',
+            key: 'services/services-1/hero.02.title',
+            value: 'Newer Post-Restore Edit',
+          }),
+        );
+        assert.equal(newerEditRes.status, 200);
+
+        // Unconfirmed undo-restore-page MUST return 409 Conflict with requiresConfirmation: true
+        // and preserve both the newer edit and the backup snapshot!
+        const blockedUndo = await visual.POST(
+          req({ action: 'undo-restore-page', page: 'services' }),
+        );
+        assert.equal(blockedUndo.status, 409);
+        const blockedBody = await blockedUndo.json();
+        assert.equal(blockedBody.requiresConfirmation, true);
+        const midState = await store.read();
+        assert.equal(
+          midState.visualCopy['services/services-1/hero.02.title'],
+          'Newer Post-Restore Edit',
+        );
+        assert.equal(midState.visualCopy[restoreBackupKey('services')], backupBefore);
+
+        // Confirmed undo-restore-page (confirmOverwrite: true) succeeds and recovers pre-restore text!
+        const confirmedUndo = await visual.POST(
+          req({ action: 'undo-restore-page', page: 'services', confirmOverwrite: true }),
+        );
+        assert.equal(confirmedUndo.status, 200);
+        const finalState = await store.read();
+        assert.equal(
+          finalState.visualCopy['services/services-1/hero.02.title'],
+          'Pre-restore Services Title',
+        );
+        assert.equal(finalState.visualCopy[restoreBackupKey('services')], undefined);
+      },
+    );
+
     console.log(`${count} restore safety regression checks passed`);
   } catch (e) {
     console.error(e);

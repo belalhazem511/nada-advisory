@@ -37,7 +37,11 @@ import {
   isStructuralSection,
 } from '../../../shared/utils/section-copy';
 import { textStyleKey, validateTextStyle, removableText } from '../../../shared/utils/text-style';
-import { restorePageSafely, undoPageRestore } from '../../../../lib/page-restore';
+import {
+  UndoOverwriteConfirmationError,
+  restorePageSafely,
+  undoPageRestore,
+} from '../../../../lib/page-restore';
 import { logSafeError } from '../../../../lib/safe-logging.mjs';
 import { OperationBusyError } from '../../../../lib/operation-gate.mjs';
 export const runtime = 'nodejs';
@@ -166,7 +170,7 @@ export async function POST(req: Request) {
         restorePageSafely(s, b.page);
       } else if (b.action === 'undo-restore-page') {
         if (!isPageId(b.page)) throw Error('Invalid page');
-        undoPageRestore(s, b.page);
+        undoPageRestore(s, b.page, { confirmOverwrite: b.confirmOverwrite === true });
       } else if (b.action === 'layout') {
         if (
           !pages.includes(b.page) ||
@@ -318,6 +322,11 @@ export async function POST(req: Request) {
     if (e instanceof ImageValidationCancelledError)
       return R.json({ error: 'Request cancelled' }, { status: 408 });
     if (e instanceof ImageValidationError) return R.json({ error: e.message }, { status: 400 });
+    if (e instanceof UndoOverwriteConfirmationError)
+      return R.json(
+        { error: e.message, requiresConfirmation: true },
+        { status: 409 },
+      );
     return R.json({ error: publicActionError(e, 'Save failed') }, { status: 400 });
   } finally {
     deadline.dispose();

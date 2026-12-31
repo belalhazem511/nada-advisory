@@ -70,6 +70,60 @@ export type PageRestoreBackup = {
   removedPhotos: Record<string, string[]>;
 };
 
+export class UndoOverwriteConfirmationError extends Error {
+  readonly requiresConfirmation = true;
+  constructor(page: PageId) {
+    super(
+      `Newer saved edits exist on this page (${page}). Confirm overwrite before undoing the restore.`,
+    );
+    this.name = 'UndoOverwriteConfirmationError';
+  }
+}
+
+export function isMeaningfulRestoreBackup(backup: PageRestoreBackup): boolean {
+  return (
+    Object.keys(backup.visualCopy).length > 0 ||
+    Object.keys(backup.visualImages).length > 0 ||
+    Object.keys(backup.galleryPhotos).length > 0 ||
+    Object.keys(backup.removedPhotos).length > 0 ||
+    backup.hadLayout ||
+    !backup.restoredBefore
+  );
+}
+
+/**
+ * Returns true when non-protected visible customizations have been saved on `page`
+ * since the last restore (meaning Undo Restore would overwrite newer edits).
+ */
+export function hasPostRestoreEdits(s: Store, page: PageId): boolean {
+  const prefix = `${page}/`;
+  const currentBlocks = effectiveLayout(s.layouts, page);
+  const protectedIds = collectProtectedBlockIds(page, currentBlocks);
+
+  const isNonProtectedPageKey = (key: string) => {
+    if (!key.startsWith(prefix)) return false;
+    const blockId = blockIdFromScopedKey(key, prefix);
+    return blockId === null || !protectedIds.has(blockId);
+  };
+
+  for (const record of [
+    s.visualCopy ?? {},
+    s.visualImages ?? {},
+    s.galleryPhotos ?? {},
+    s.removedPhotos ?? {},
+  ]) {
+    if (Object.keys(record).some(isNonProtectedPageKey)) return true;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(s.layouts ?? {}, page)) {
+    const defaultVisible = defaultBlocksForPage(page).filter((b) => !isProtectedBlock(page, b));
+    const currentVisible = (s.layouts?.[page] ?? []).filter((b) => !isProtectedBlock(page, b));
+    if (!blocksEqual(currentVisible, defaultVisible)) return true;
+  }
+
+  return false;
+}
+
 const VALID_TYPES = new Set<string>(types);
 
 function blockIdFromScopedKey(key: string, prefix: string): string | null {
@@ -250,9 +304,11 @@ export function restorePageSafely(s: Store, page: PageId): void {
 
   (s.restoredPages ??= {})[page] = true;
 
-  // Save pre-restore backup snapshot unless this is a repeated no-op restore over an existing backup.
+  // Save pre-restore backup snapshot ONLY when meaningful customizations were
+  // actually cleared or changed. Never create an empty snapshot and never
+  // overwrite an existing useful backup with an empty/no-op restore.
   const bKey = restoreBackupKey(page);
-  if (hasRestorableChanges || !visualCopy[bKey]) {
+  if (hasRestorableChanges && isMeaningfulRestoreBackup(backup)) {
     visualCopy[bKey] = JSON.stringify(backup);
   }
 }
@@ -348,12 +404,22 @@ export function parseRestoreBackup(raw: string | undefined, page: PageId): PageR
 /**
  * Recover the exact pre-restore page state captured by restorePageSafely().
  * Preserves all protected hidden sections and unrelated pages.
+ * Requires explicit `confirmOverwrite: true` when newer saved edits exist on the page.
  */
-export function undoPageRestore(s: Store, page: PageId): void {
+export function undoPageRestore(
+  s: Store,
+  page: PageId,
+  options: { confirmOverwrite?: boolean } = {},
+): void {
   if (!isPageId(page)) throw new Error('Invalid page');
   const bKey = restoreBackupKey(page);
   const backup = parseRestoreBackup(s.visualCopy?.[bKey], page);
-  if (!backup) throw new Error('No restore backup is available for this page');
+  if (!backup || !isMeaningfulRestoreBackup(backup)) {
+    throw new Error('No restore backup is available for this page');
+  }
+  if (hasPostRestoreEdits(s, page) && options.confirmOverwrite !== true) {
+    throw new UndoOverwriteConfirmationError(page);
+  }
 
   const prefix = `${page}/`;
   const currentProtected = collectProtectedBlockIds(page, effectiveLayout(s.layouts, page));
